@@ -227,9 +227,9 @@ def test_reentrenar_redes_neuronales_comparten_helper_y_conservan_validacion(mon
     for nombre_red in neural_models.NOMBRES_REDES:
         llamadas_fijas: list[tuple[int, int]] = []
 
-        def fijas_espiado(modelo, parametros, x, y, numero_epocas):
+        def fijas_espiado(modelo, parametros, x, y, numero_epocas, semilla):
             llamadas_fijas.append((len(x), numero_epocas))
-            return fijas_original(modelo, parametros, x, y, numero_epocas)
+            return fijas_original(modelo, parametros, x, y, numero_epocas, semilla)
 
         monkeypatch.setattr(neural_models, "entrenar_epocas_fijas", fijas_espiado)
         monkeypatch.setattr(neural_models, "REENTRENAR_CON_VALIDACION", True)
