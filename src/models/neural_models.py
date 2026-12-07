@@ -44,7 +44,11 @@ class RedLSTM(nn.Module):
         self.capa_salida = nn.Linear(64, numero_salidas)
 
     def forward(self, x):
-        salidas_lstm, _ = self.lstm(x)
+        # [JUSTIFICACIÓN]: la LSTM de cuDNN con dropout entre capas hace que Python falle al cerrarse en Windows
+        # (código 0xC0000409, PyTorch 2.14 + CUDA 13), y main.py --rango ambos se corta tras el primer rango.
+        # Sin cuDNN la LSTM sigue corriendo en la GPU con la implementación nativa de PyTorch.
+        with torch.backends.cudnn.flags(enabled=False):
+            salidas_lstm, _ = self.lstm(x)
         ultimo_dia = salidas_lstm[:, -1, :]
         h = self.activacion(self.capa_densa(ultimo_dia))
         return self.capa_salida(h)
