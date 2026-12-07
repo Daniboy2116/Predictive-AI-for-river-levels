@@ -145,8 +145,10 @@ def variables_calendario(fechas: pd.DatetimeIndex, armonicos: int) -> pd.DataFra
     return calendario
 
 
-def ajustar_climatologia(serie: pd.Series, observados: pd.Series, armonicos: int = ARMONICOS_CLIMATOLOGIA) -> np.ndarray:
-    en_train = serie.index <= pd.Timestamp(FECHA_FIN_TRAIN)
+def ajustar_climatologia(serie: pd.Series, observados: pd.Series, armonicos: int = ARMONICOS_CLIMATOLOGIA,
+                         fin_train: str | pd.Timestamp = FECHA_FIN_TRAIN) -> np.ndarray:
+    """Ajusta los coeficientes armónicos de la climatología usando solo datos observados hasta `fin_train`."""
+    en_train = serie.index <= pd.Timestamp(fin_train)
     usar = en_train & observados.to_numpy()
     matriz = variables_calendario(serie.index[usar], armonicos).to_numpy()
     matriz = np.column_stack([np.ones(len(matriz)), matriz])
@@ -161,10 +163,12 @@ def evaluar_climatologia(coeficientes: np.ndarray, fechas: pd.DatetimeIndex) -> 
     return np.dot(matriz, coeficientes)
 
 
-def ajustar_climatologias(niveles: pd.DataFrame, observados: pd.DataFrame) -> dict:
+def ajustar_climatologias(niveles: pd.DataFrame, observados: pd.DataFrame,
+                          fin_train: str | pd.Timestamp = FECHA_FIN_TRAIN) -> dict:
+    """Ajusta la climatología armónica de todas las estaciones usando solo datos hasta `fin_train`."""
     climatologias = {}
     for estacion in ESTACIONES:
-        climatologias[estacion] = ajustar_climatologia(niveles[estacion], observados[estacion])
+        climatologias[estacion] = ajustar_climatologia(niveles[estacion], observados[estacion], fin_train=fin_train)
     return climatologias
 
 
