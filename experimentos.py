@@ -13,8 +13,8 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.preprocessing import StandardScaler
 
 from src.configuracion import (
-    CARPETA_BASE_SALIDA, ESTACIONES_OBJETIVO, FECHA_FIN_TRAIN, FECHA_FIN_VAL,
-    SEMILLA, SUBCUENCAS_LLUVIA,
+    CARPETA_BASE_SALIDA, CARPETA_PROYECTO, ESTACIONES_OBJETIVO, FECHA_FIN_TRAIN,
+    FECHA_FIN_VAL, SEMILLA, SUBCUENCAS_LLUVIA,
 )
 from src.preprocessing import (
     ajustar_climatologias, cambio_a_nivel, cargar_datos, construir_tabla,
@@ -27,6 +27,19 @@ VENTANAS_LLUVIA_ANOMALIA = [90, 120]
 CARPETA_EXPERIMENTOS = CARPETA_BASE_SALIDA / "experimentos"
 RUTA_HISTORIAL = CARPETA_EXPERIMENTOS / "historial.csv"
 NOMBRES_MODELOS = ["Ridge", "LightGBM"]
+
+RUTA_INDICES = CARPETA_PROYECTO / "data" / "indices_climaticos.csv"
+RUTA_ERA5 = CARPETA_PROYECTO / "data" / "era5_land_subcuencas.csv"
+RUTA_GLOFAS = CARPETA_PROYECTO / "data" / "glofas_caudales.csv"
+
+COLUMNAS_INDICES_MENSUALES = ["nino34", "soi", "tna", "pdo"]
+COLUMNAS_INDICES_MJO = ["mjo_rmm1", "mjo_rmm2", "mjo_amplitud"]
+VENTANAS_ERA5_ESCORRENTIA = [7, 30, 90]
+VENTANA_ERA5_EVAPORACION = 30
+VENTANA_ERA5_CAMBIO_SWVL3 = 7
+REZAGOS_GLOFAS = [3, 7, 15]
+VENTANA_GLOFAS_CAMBIO = 7
+VENTANA_GLOFAS_MEDIA = 30
 
 
 def _agregar_lluvias_largas(tabla: pd.DataFrame, niveles: pd.DataFrame, ventanas: list[int]) -> pd.DataFrame:
@@ -98,11 +111,156 @@ def experimento_lluvia_anomalia(tabla: pd.DataFrame, niveles: pd.DataFrame,
     return resultado
 
 
+def leer_csv_diario(ruta: Path | str) -> pd.DataFrame:
+    """Lee un CSV diario con columna Fecha y lo normaliza a frecuencia diaria."""
+    ruta_archivo = Path(ruta)
+    if not ruta_archivo.exists():
+        raise FileNotFoundError(
+            f"No se encontró el archivo de datos requerido: {ruta_archivo}"
+        )
+    datos = pd.read_csv(ruta_archivo, index_col="Fecha", parse_dates=["Fecha"])
+    datos = datos.sort_index()
+    duplicadas = datos.index.duplicated(keep="first")
+    if duplicadas.any():
+        datos = datos.loc[~duplicadas]
+    return datos.asfreq("D")
+
+
+def alinear_a_tabla(datos_diarios: pd.DataFrame, indice_tabla: pd.DatetimeIndex) -> pd.DataFrame:
+    """Alinea valores diarios al índice de fechas de emisión usando solo el día t."""
+    return datos_diarios.reindex(indice_tabla)
+
+
+def construir_variables_era5(datos_diarios: pd.DataFrame) -> pd.DataFrame:
+    """Calcula variables de suelo, escorrentía y evaporación ERA5-Land sin usar datos futuros."""
+    caracteristicas = {}
+    for subcuenca in SUBCUENCAS_LLUVIA:
+        swvl2 = datos_diarios[f"{subcuenca}_swvl2"]
+        swvl3 = datos_diarios[f"{subcuenca}_swvl3"]
+        swvl4 = datos_diarios[f"{subcuenca}_swvl4"]
+        escorrentia = datos_diarios[f"{subcuenca}_escorrentia"]
+        evaporacion = datos_diarios[f"{subcuenca}_evaporacion"]
+
+        caracteristicas[f"era5_{subcuenca}_swvl2"] = swvl2
+        caracteristicas[f"era5_{subcuenca}_swvl3"] = swvl3
+        caracteristicas[f"era5_{subcuenca}_swvl4"] = swvl4
+        caracteristicas[f"era5_{subcuenca}_swvl3_cambio_{VENTANA_ERA5_CAMBIO_SWVL3}"] = (
+            swvl3 - swvl3.shift(VENTANA_ERA5_CAMBIO_SWVL3)
+        )
+        for ventana in VENTANAS_ERA5_ESCORRENTIA:
+            caracteristicas[f"era5_{subcuenca}_escorrentia_suma_{ventana}"] = (
+                escorrentia.rolling(ventana).sum()
+            )
+        caracteristicas[f"era5_{subcuenca}_evaporacion_suma_{VENTANA_ERA5_EVAPORACION}"] = (
+            evaporacion.rolling(VENTANA_ERA5_EVAPORACION).sum()
+        )
+    return pd.DataFrame(caracteristicas, index=datos_diarios.index)
+
+
+def construir_variables_glofas(datos_diarios: pd.DataFrame) -> pd.DataFrame:
+    """Calcula rezagos, cambio a 7 días y media móvil de 30 días para cada punto GloFAS."""
+    caracteristicas = {}
+    for punto in datos_diarios.columns:
+        serie = datos_diarios[punto]
+        caracteristicas[f"glofas_{punto}"] = serie
+        for rezago in REZAGOS_GLOFAS:
+            caracteristicas[f"glofas_{punto}_rezago_{rezago}"] = serie.shift(rezago)
+        caracteristicas[f"glofas_{punto}_cambio_{VENTANA_GLOFAS_CAMBIO}"] = (
+            serie - serie.shift(VENTANA_GLOFAS_CAMBIO)
+        )
+        caracteristicas[f"glofas_{punto}_media_{VENTANA_GLOFAS_MEDIA}"] = (
+            serie.rolling(VENTANA_GLOFAS_MEDIA).mean()
+        )
+    return pd.DataFrame(caracteristicas, index=datos_diarios.index)
+
+
+def experimento_indices(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                        fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Agrega índices climáticos diarios; nino34 se convierte a anomalía mensual según fin_train."""
+    resultado = tabla.copy()
+    datos = leer_csv_diario(RUTA_INDICES)
+    if "amo" in datos.columns:
+        datos = datos.drop(columns=["amo"])
+
+    for columna in COLUMNAS_INDICES_MENSUALES:
+        datos[columna] = datos[columna].ffill()
+
+    fin_train_ts = pd.Timestamp(fin_train)
+    en_train = datos.index <= fin_train_ts
+    if not en_train.any():
+        raise ValueError("No hay filas en indices_climaticos hasta fin_train para calcular la anomalía de nino34.")
+    medias_nino34 = datos.loc[en_train, "nino34"].groupby(datos.loc[en_train].index.month).mean()
+
+    if not resultado.empty and resultado.index.max() > datos.index.max():
+        rango_completo = pd.date_range(datos.index.min(), resultado.index.max(), freq="D")
+        datos = datos.reindex(rango_completo)
+        for columna in COLUMNAS_INDICES_MENSUALES:
+            datos[columna] = datos[columna].ffill()
+
+    esperado_nino34 = datos.index.month.map(medias_nino34).to_numpy(dtype=float)
+    datos["nino34"] = datos["nino34"].to_numpy(dtype=float) - esperado_nino34
+
+    for columna in COLUMNAS_INDICES_MJO:
+        datos[columna] = datos[columna].fillna(0.0)
+
+    alineado = alinear_a_tabla(datos, resultado.index)
+    columnas_nuevas = {}
+    for columna in COLUMNAS_INDICES_MENSUALES + COLUMNAS_INDICES_MJO:
+        columnas_nuevas[f"indice_{columna}"] = alineado[columna]
+
+    resultado = pd.concat([resultado, pd.DataFrame(columnas_nuevas, index=resultado.index)], axis=1)
+    resultado = resultado.dropna(subset=nombres_variables(resultado))
+    return resultado
+
+
+def experimento_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                     fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Agrega variables diarias de humedad del suelo, escorrentía y evaporación ERA5-Land."""
+    resultado = tabla.copy()
+    datos = leer_csv_diario(RUTA_ERA5)
+    variables_era5 = construir_variables_era5(datos)
+    alineado = alinear_a_tabla(variables_era5, resultado.index)
+    resultado = pd.concat([resultado, alineado], axis=1)
+    resultado = resultado.dropna(subset=nombres_variables(resultado))
+    return resultado
+
+
+def experimento_glofas(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                       fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Agrega variables históricas de caudales diarios de GloFAS sin fuga de futuro."""
+    resultado = tabla.copy()
+    datos = leer_csv_diario(RUTA_GLOFAS)
+    variables_glofas = construir_variables_glofas(datos)
+    alineado = alinear_a_tabla(variables_glofas, resultado.index)
+    resultado = pd.concat([resultado, alineado], axis=1)
+    resultado = resultado.dropna(subset=nombres_variables(resultado))
+    return resultado
+
+
+def experimento_base_indices_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                                  fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Combina las variables base con los índices climáticos y las variables ERA5-Land."""
+    con_indices = experimento_indices(tabla, niveles, fin_train)
+    return experimento_era5(con_indices, niveles, fin_train)
+
+
+def experimento_todo(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                     fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Combina las variables base con índices climáticos, ERA5-Land y caudales GloFAS."""
+    con_indices_y_era5 = experimento_base_indices_era5(tabla, niveles, fin_train)
+    return experimento_glofas(con_indices_y_era5, niveles, fin_train)
+
+
 EXPERIMENTOS: dict[str, Callable[[pd.DataFrame, pd.DataFrame, str | pd.Timestamp], pd.DataFrame]] = {
     "base": experimento_base,
     "sin_lluvia": experimento_sin_lluvia,
     "lluvia_larga": experimento_lluvia_larga,
     "lluvia_anomalia": experimento_lluvia_anomalia,
+    "indices": experimento_indices,
+    "era5": experimento_era5,
+    "glofas": experimento_glofas,
+    "base_indices_era5": experimento_base_indices_era5,
+    "todo": experimento_todo,
 }
 
 
