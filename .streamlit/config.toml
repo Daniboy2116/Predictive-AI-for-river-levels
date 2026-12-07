@@ -1,7 +1,17 @@
-# Tema claro del dashboard (app.py)
+# Tema claro del dashboard (app.py). Todas las claves existen en Streamlit 1.66.
 [theme]
 base = "light"
 primaryColor = "#0369a1"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f1f5f9"
 textColor = "#0f172a"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+baseRadius = "0.75rem"
+borderColor = "#e2e8f0"
+showWidgetBorder = true
+chartCategoricalColors = ["#0369a1", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0d9488", "#dc2626", "#64748b"]
+
+[theme.sidebar]
+backgroundColor = "#f8fafc"
+secondaryBackgroundColor = "#eef2f7"
+borderColor = "#e2e8f0"
