@@ -1,17 +1,46 @@
-# Tema claro del dashboard (app.py). Todas las claves existen en Streamlit 1.66.
+# Paleta 60-25-10-5 del dashboard (app.py). Todas las claves existen en Streamlit 1.66.
 [theme]
 base = "light"
-primaryColor = "#0369a1"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f1f5f9"
-textColor = "#0f172a"
+primaryColor = "#0e7490"
+backgroundColor = "#e6edf3"
+secondaryBackgroundColor = "#f6f9fb"
+textColor = "#0f2537"
+linkColor = "#0e7490"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
 baseRadius = "0.75rem"
-borderColor = "#e2e8f0"
+borderColor = "#c9d6e2"
+dataframeBorderColor = "#c9d6e2"
+dataframeHeaderBackgroundColor = "#dbe5ee"
+dataframeHeaderTextColor = "#0f2537"
 showWidgetBorder = true
-chartCategoricalColors = ["#0369a1", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0d9488", "#dc2626", "#64748b"]
+showSidebarBorder = false
+blueColor = "#0e7490"
+blueBackgroundColor = "#cfe8ef"
+blueTextColor = "#0f2537"
+yellowColor = "#f59e0b"
+yellowBackgroundColor = "#fef3c7"
+yellowTextColor = "#78350f"
+redColor = "#dc2626"
+redBackgroundColor = "#fee2e2"
+redTextColor = "#7f1d1d"
+chartCategoricalColors = ["#0e7490", "#16a34a", "#f59e0b", "#7c3aed", "#db2777", "#0d9488", "#dc2626", "#5f7689"]
 
 [theme.sidebar]
-backgroundColor = "#f8fafc"
-secondaryBackgroundColor = "#eef2f7"
-borderColor = "#e2e8f0"
+primaryColor = "#0e7490"
+backgroundColor = "#0c2d48"
+secondaryBackgroundColor = "#143d5e"
+textColor = "#e6f0f7"
+borderColor = "#1f4a6e"
+linkColor = "#7dd3fc"
+showWidgetBorder = true
+blueColor = "#38bdf8"
+blueBackgroundColor = "#143d5e"
+blueTextColor = "#e6f0f7"
+greenColor = "#34d399"
+greenBackgroundColor = "#103a48"
+greenTextColor = "#d1fae5"
+redColor = "#f87171"
+redBackgroundColor = "#3b2334"
+redTextColor = "#fee2e2"
+codeBackgroundColor = "#092237"
+codeTextColor = "#e6f0f7"
