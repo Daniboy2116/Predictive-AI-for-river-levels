@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from datetime import datetime
 from typing import Any
 
 import pandas as pd
@@ -594,7 +595,7 @@ fin_prueba_calc = niveles_datos.index.max()
 with st.sidebar:
     archivo_predicciones = CARPETA_BASE_SALIDA / rango_sel / "predictions.csv"
     if archivo_predicciones.exists():
-        st.caption("Entrenado: " + pd.Timestamp(archivo_predicciones.stat().st_mtime, unit="s").strftime("%d/%m/%Y %H:%M"))
+        st.caption("Entrenado: " + datetime.fromtimestamp(archivo_predicciones.stat().st_mtime).strftime("%d/%m/%Y %H:%M"))
     else:
         st.caption("Este rango todavía no se ha entrenado.")
 
