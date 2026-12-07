@@ -27,7 +27,8 @@ def lluvia_media_anual(anio: int, caja: tuple) -> pd.Series:
     fechas = pd.to_datetime([fila["properties"]["fecha"] for fila in filas])
     valores = [fila["properties"]["lluvia"] for fila in filas]
     serie = pd.Series(valores, index=fechas, dtype=float)
-    dias_del_anio = len(pd.date_range(str(anio) + "-01-01", str(anio) + "-12-31"))
+    # El año en curso llega incompleto (CHIRPS publica con ~2 meses de retraso): basta con que no falten días hasta el último publicado.
+    dias_del_anio = len(pd.date_range(str(anio) + "-01-01", min(pd.Timestamp(str(anio) + "-12-31"), serie.index.max())))
     if len(serie) != dias_del_anio:
         raise ValueError("%d: llegaron %d días y se esperaban %d" % (anio, len(serie), dias_del_anio))
     return serie
