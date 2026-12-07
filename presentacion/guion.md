@@ -40,15 +40,16 @@ presentación vamos a volver a este río, porque es el caso real con el que trab
 Empiezo con una pregunta: ¿quién ha usado ChatGPT o Gemini? [Esperar manos] Casi todos. ¿Y quién sabía que el
 pronóstico del tiempo o algunos diagnósticos médicos ya usan inteligencia artificial? [Pausa]
 
-La inteligencia artificial no es solo un chat. Son programas que aprenden de ejemplos. En lugar de seguir reglas
-escritas a mano, descubren patrones en los datos.
+La inteligencia artificial no es solo un chat. Son programas que aprenden de ejemplos. En un programa clásico,
+una persona escribe las reglas y el programa las sigue. Con la IA es al revés: le damos miles de ejemplos y ella
+descubre las reglas sola.
 
 Piensen en un pescador veterano del Orinoco. No tiene una fórmula escrita para saber cuándo va a crecer el río;
 lo aprendió mirándolo durante décadas. La IA aprende igual, pero con datos.
 
 [Señalar el diagrama] Fíjense: el chat, en naranja, es apenas uno de los puntos de este mapa. También hay IA en
-el clima, la medicina, la ecología, la predicción, las matemáticas, la programación, la educación y el arte y el
-diseño.
+el clima, la medicina, la ecología, la predicción, las matemáticas, la programación, la educación y la
+creatividad. Y en verde, la ecología, que es lo que nos toca.
 
 ## 3. Historia (1:30)
 
