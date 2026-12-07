@@ -65,6 +65,11 @@ HORIZONTES_RESUMEN = [1, 3, 5, 7, 10, 14]
 
 FECHA_FIN_TRAIN = "2016-12-31"
 FECHA_FIN_VAL = "2019-12-31"
+# Tras elegir hiperparámetros o parada temprana en validación, el modelo se reentrena con train + validación
+# para generar las predicciones de prueba y futuro. Las predicciones de validación provienen siempre del
+# modelo entrenado solo en train, ya que el ensamble apilado ajusta sus pesos sobre ellas y nunca debe
+# evaluarse validación con un modelo que haya visto esos datos.
+REENTRENAR_CON_VALIDACION = True
 
 # Huecos de más de estos días no se interpolan (el de Ayacucho 2007-2008 dura 700): las muestras que los toquen se descartan
 MAXIMO_HUECO_INTERPOLADO = 30

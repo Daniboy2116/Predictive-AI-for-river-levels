@@ -44,6 +44,7 @@ def ejecutar_ensamble(estacion: str) -> dict:
         metamodelo = LinearRegression(positive=True, fit_intercept=False)
 
         # === Entrenamiento ===
+        # El ensamble ajusta sus pesos sobre las predicciones de validación (train-only); no puede reentrenarse con validación sin fuga hacia prueba.
         observados = ancha_val["Observado"]
         metamodelo.fit(x_val[observados], y_val[observados])
         if horizonte == HORIZONTE_PRINCIPAL:

@@ -126,6 +126,7 @@ def ejecutar_sarimax(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
     modelo = SARIMAX(anomalia_objetivo[en_train], exog=exogenas[en_train], order=mejor_orden, trend="n")
 
     # === Entrenamiento ===
+    # [JUSTIFICACIÓN]: SARIMAX no usa validación para hiperparámetros ni parada temprana y actualiza su filtro mediante apply(), por lo que se mantiene sin reentrenar.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
         warnings.simplefilter("ignore", UserWarning)

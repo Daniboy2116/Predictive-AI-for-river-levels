@@ -6,7 +6,13 @@ import pandas as pd
 import torch
 from torch import nn
 
-from src.configuracion import ESTACIONES_OBJETIVO, HORIZONTE_MAXIMO, HORIZONTES, SEMILLA
+from src.configuracion import (
+    ESTACIONES_OBJETIVO,
+    HORIZONTE_MAXIMO,
+    HORIZONTES,
+    REENTRENAR_CON_VALIDACION,
+    SEMILLA,
+)
 from src.evaluate import armar_predicciones, evaluar_y_guardar
 from src.preprocessing import cambio_a_nivel, cargar_datos, preparar_datos, preparar_ventanas
 
@@ -121,30 +127,76 @@ class RedConAtajoLineal(nn.Module):
         return self.atajo(entrada_atajo) + self.red(x)
 
 
+def fijar_semilla() -> None:
+    """Fija las semillas aleatorias de Python, NumPy y PyTorch para reproducibilidad."""
+    random.seed(SEMILLA)
+    np.random.seed(SEMILLA)
+    torch.manual_seed(SEMILLA)
+
+
+def construir_modelo(nombre_red: str, numero_canales: int, numero_salidas: int) -> RedConAtajoLineal:
+    """Crea la arquitectura neuronal solicitada envuelta con el atajo lineal."""
+    red = crear_red(nombre_red, numero_canales, numero_salidas)
+    return RedConAtajoLineal(red, numero_canales, numero_salidas)
+
+
+def escalar_epocas(mejor_epoca: int, n_train: int, n_val: int) -> int:
+    """Escala la mejor época proporcionalmente al tamaño de train + val."""
+    if mejor_epoca <= 0:
+        return 0
+    factor = (n_train + n_val) / n_train
+    return max(1, round(mejor_epoca * factor))
+
+
+def _ejecutar_epoca(
+    modelo: nn.Module,
+    optimizador: torch.optim.Optimizer,
+    funcion_perdida: nn.Module,
+    x: torch.Tensor,
+    y: torch.Tensor,
+    generador: torch.Generator,
+) -> None:
+    """Ejecuta una época de descenso por lotes sobre (x, y)."""
+    numero_muestras = len(x)
+    modelo.train()
+    orden_aleatorio = torch.randperm(numero_muestras, generator=generador)
+    for inicio in range(0, numero_muestras, TAMANO_LOTE):
+        indices_lote = orden_aleatorio[inicio:inicio + TAMANO_LOTE]
+        optimizador.zero_grad()
+        prediccion_lote = modelo(x[indices_lote])
+        perdida = funcion_perdida(prediccion_lote, y[indices_lote])
+        perdida.backward()
+        optimizador.step()
+
+
+def _configurar_etapa(modelo: RedConAtajoLineal, entrenar_atajo: bool):
+    """Activa los gradientes de la etapa indicada (atajo lineal o cuerpo neuronal)."""
+    for parametro in modelo.red.parameters():
+        parametro.requires_grad = not entrenar_atajo
+    for parametro in modelo.atajo.parameters():
+        parametro.requires_grad = entrenar_atajo
+    if entrenar_atajo:
+        return modelo.atajo.parameters()
+    return modelo.red.parameters()
+
+
 def entrenar(modelo: nn.Module, parametros, x_train: torch.Tensor, y_train: torch.Tensor,
-             x_val: torch.Tensor, y_val: torch.Tensor) -> tuple:
+             x_val: torch.Tensor, y_val: torch.Tensor) -> tuple[int, float, int]:
+    """Entrena con parada temprana sobre validación y devuelve (épocas_usadas, mejor_mse_val, mejor_época)."""
     funcion_perdida = nn.MSELoss()
     optimizador = torch.optim.Adam(parametros, lr=TASA_APRENDIZAJE, weight_decay=1e-4)
     generador = torch.Generator().manual_seed(SEMILLA)
-    numero_muestras = len(x_train)
-    
+
     prediccion_inicial = torch.tensor(predecir_por_lotes(modelo, x_val))
     mejor_perdida_val = funcion_perdida(prediccion_inicial, y_val).item()
     mejores_pesos = copy.deepcopy(modelo.state_dict())
     epocas_sin_mejora = 0
     epocas_usadas = 0
+    mejor_epoca = 0
 
     for epoca in range(EPOCAS_MAXIMAS):
         epocas_usadas = epoca + 1
-        modelo.train()
-        orden_aleatorio = torch.randperm(numero_muestras, generator=generador)
-        for inicio in range(0, numero_muestras, TAMANO_LOTE):
-            indices_lote = orden_aleatorio[inicio:inicio + TAMANO_LOTE]
-            optimizador.zero_grad()
-            prediccion_lote = modelo(x_train[indices_lote])
-            perdida = funcion_perdida(prediccion_lote, y_train[indices_lote])
-            perdida.backward()
-            optimizador.step()
+        _ejecutar_epoca(modelo, optimizador, funcion_perdida, x_train, y_train, generador)
 
         prediccion_val = torch.tensor(predecir_por_lotes(modelo, x_val))
         perdida_val = funcion_perdida(prediccion_val, y_val).item()
@@ -153,16 +205,77 @@ def entrenar(modelo: nn.Module, parametros, x_train: torch.Tensor, y_train: torc
             mejor_perdida_val = perdida_val
             mejores_pesos = copy.deepcopy(modelo.state_dict())
             epocas_sin_mejora = 0
+            mejor_epoca = epoca + 1
         else:
             epocas_sin_mejora += 1
             if epocas_sin_mejora >= PACIENCIA:
                 break
 
     modelo.load_state_dict(mejores_pesos)
-    return epocas_usadas, mejor_perdida_val
+    return epocas_usadas, mejor_perdida_val, mejor_epoca
+
+
+def entrenar_epocas_fijas(
+    modelo: nn.Module,
+    parametros,
+    x: torch.Tensor,
+    y: torch.Tensor,
+    numero_epocas: int,
+) -> None:
+    """Entrena un número fijo de épocas sin parada temprana."""
+    if numero_epocas <= 0:
+        return
+    funcion_perdida = nn.MSELoss()
+    optimizador = torch.optim.Adam(parametros, lr=TASA_APRENDIZAJE, weight_decay=1e-4)
+    generador = torch.Generator().manual_seed(SEMILLA)
+    for _ in range(numero_epocas):
+        _ejecutar_epoca(modelo, optimizador, funcion_perdida, x, y, generador)
+
+
+def entrenar_y_reentrenar_red(
+    nombre_red: str,
+    numero_canales: int,
+    modelo_val: RedConAtajoLineal,
+    x_train: torch.Tensor,
+    y_train: torch.Tensor,
+    x_val: torch.Tensor,
+    y_val: torch.Tensor,
+    estacion: str,
+    numero_salidas: int = MAXIMO_HORIZONTE,
+) -> tuple[RedConAtajoLineal, RedConAtajoLineal]:
+    """Entrena una red en train con parada temprana y, si aplica, reentrena otra nueva en train + val."""
+    params_atajo = _configurar_etapa(modelo_val, entrenar_atajo=True)
+    epocas_lineal, perdida_lineal, mejor_epoca_lineal = entrenar(modelo_val, params_atajo, x_train, y_train, x_val, y_val)
+
+    params_red = _configurar_etapa(modelo_val, entrenar_atajo=False)
+    epocas_red, perdida_red, mejor_epoca_red = entrenar(modelo_val, params_red, x_train, y_train, x_val, y_val)
+    print(
+        f"{estacion.ljust(15)} {nombre_red.ljust(12)} MSE val: atajo lineal {perdida_lineal:.4f} "
+        f"({epocas_lineal} épocas, mejor {mejor_epoca_lineal}) -> red {perdida_red:.4f} "
+        f"({epocas_red} épocas, mejor {mejor_epoca_red})",
+        flush=True,
+    )
+
+    if not REENTRENAR_CON_VALIDACION:
+        return modelo_val, modelo_val
+
+    epocas_lineal_refit = escalar_epocas(mejor_epoca_lineal, len(x_train), len(x_val))
+    epocas_red_refit = escalar_epocas(mejor_epoca_red, len(x_train), len(x_val))
+    x_train_val = torch.cat([x_train, x_val], dim=0)
+    y_train_val = torch.cat([y_train, y_val], dim=0)
+
+    fijar_semilla()
+    modelo_test = construir_modelo(nombre_red, numero_canales, numero_salidas)
+    params_atajo_test = _configurar_etapa(modelo_test, entrenar_atajo=True)
+    entrenar_epocas_fijas(modelo_test, params_atajo_test, x_train_val, y_train_val, epocas_lineal_refit)
+
+    params_red_test = _configurar_etapa(modelo_test, entrenar_atajo=False)
+    entrenar_epocas_fijas(modelo_test, params_red_test, x_train_val, y_train_val, epocas_red_refit)
+    return modelo_val, modelo_test
 
 
 def predecir_por_lotes(modelo: nn.Module, ventanas: torch.Tensor) -> np.ndarray:
+    """Ejecuta inferencia en lotes sin cálculo de gradientes."""
     modelo.eval()
     partes = []
     with torch.no_grad():
@@ -171,11 +284,22 @@ def predecir_por_lotes(modelo: nn.Module, ventanas: torch.Tensor) -> np.ndarray:
     return np.concatenate(partes)
 
 
+def _predecir_cambios_en_metros(
+    modelo: nn.Module,
+    ventanas: torch.Tensor,
+    escalador_objetivo,
+    origenes: pd.DatetimeIndex,
+) -> pd.DataFrame:
+    """Predice los cambios escalados para todas las ventanas y los devuelve en metros por horizonte."""
+    cambios_escalados = predecir_por_lotes(modelo, ventanas)
+    cambios_metros = escalador_objetivo.inverse_transform(cambios_escalados)
+    return pd.DataFrame(cambios_metros, index=origenes, columns=range(1, MAXIMO_HORIZONTE + 1))
+
+
 def ejecutar_red_neuronal(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: str,
                           nombre_red: str) -> dict:
-    random.seed(SEMILLA)
-    np.random.seed(SEMILLA)
-    torch.manual_seed(SEMILLA)
+    """Entrena y evalúa una arquitectura neuronal (LSTM, CNN1D o Transformer) para una estación."""
+    fijar_semilla()
 
     # === Preparación de datos ===
     datos = preparar_ventanas(niveles, observados, estacion, LONGITUD_VENTANA, MAXIMO_HORIZONTE)
@@ -187,25 +311,27 @@ def ejecutar_red_neuronal(niveles: pd.DataFrame, observados: pd.DataFrame, estac
     y_val = objetivos[datos["en_val"]]
 
     # === Definición del modelo ===
-    red = crear_red(nombre_red, ventanas.shape[2], MAXIMO_HORIZONTE)
-    modelo = RedConAtajoLineal(red, ventanas.shape[2], MAXIMO_HORIZONTE)
+    numero_canales = ventanas.shape[2]
+    modelo_val = construir_modelo(nombre_red, numero_canales, MAXIMO_HORIZONTE)
 
     # === Entrenamiento ===
-    for parametro in modelo.red.parameters():
-        parametro.requires_grad = False
-    epocas_lineal, perdida_lineal = entrenar(modelo, modelo.atajo.parameters(), x_train, y_train, x_val, y_val)
-
-    for parametro in modelo.atajo.parameters():
-        parametro.requires_grad = False
-    for parametro in modelo.red.parameters():
-        parametro.requires_grad = True
-    epocas_red, perdida_red = entrenar(modelo, modelo.red.parameters(), x_train, y_train, x_val, y_val)
-    print(f"{estacion.ljust(15)} {nombre_red.ljust(12)} MSE val: atajo lineal {perdida_lineal:.4f} ({epocas_lineal} épocas) -> red {perdida_red:.4f} ({epocas_red} épocas)", flush=True)
+    # [JUSTIFICACIÓN]: con las mejores épocas obtenidas por parada temprana en validación, el helper
+    # compartido reentrena una red nueva con la misma semilla sobre train + val para prueba y futuro,
+    # conservando modelo_val (solo train) para las predicciones de validación.
+    modelo_val, modelo_test = entrenar_y_reentrenar_red(
+        nombre_red, numero_canales, modelo_val, x_train, y_train, x_val, y_val, estacion
+    )
 
     # === Evaluación ===
-    cambios_escalados = predecir_por_lotes(modelo, ventanas)
-    cambios_metros = datos["escalador_objetivo"].inverse_transform(cambios_escalados)
-    cambios_metros = pd.DataFrame(cambios_metros, index=datos["origenes"], columns=range(1, MAXIMO_HORIZONTE + 1))
+    cambios_metros_val = _predecir_cambios_en_metros(
+        modelo_val, ventanas, datos["escalador_objetivo"], datos["origenes"]
+    )
+    if modelo_test is modelo_val:
+        cambios_metros_test = cambios_metros_val
+    else:
+        cambios_metros_test = _predecir_cambios_en_metros(
+            modelo_test, ventanas, datos["escalador_objetivo"], datos["origenes"]
+        )
 
     predicciones_val = []
     predicciones_test = []
@@ -213,7 +339,11 @@ def ejecutar_red_neuronal(niveles: pd.DataFrame, observados: pd.DataFrame, estac
         tablas = preparar_datos(niveles, observados, estacion, horizonte)
         for conjunto in ["val", "test", "futuro"]:
             tabla = tablas["tabla_" + conjunto]
-            cambio_predicho = cambios_metros.loc[tabla.index, horizonte].to_numpy()
+            if conjunto == "val":
+                cambios_activos = cambios_metros_val
+            else:
+                cambios_activos = cambios_metros_test
+            cambio_predicho = cambios_activos.loc[tabla.index, horizonte].to_numpy()
             nivel_predicho = cambio_a_nivel(tabla["nivel_actual"], cambio_predicho)
             resultado = armar_predicciones(tabla, nivel_predicho, estacion, nombre_red, horizonte)
             if conjunto == "val":

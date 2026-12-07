@@ -59,7 +59,7 @@ def ejecutar_prophet(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
             modelo.add_regressor(regresor)
 
         # === Entrenamiento ===
-        # [JUSTIFICACIÓN]: se entrena exclusivamente con datos de train (hasta FECHA_FIN_TRAIN).
+        # [JUSTIFICACIÓN]: se entrena exclusivamente con datos de train (hasta FECHA_FIN_TRAIN); no usa validación para ajustar hiperparámetros, por lo que no se reentrena.
         modelo.fit(entrenamiento)
 
         # === Evaluación ===
@@ -104,6 +104,7 @@ def ejecutar_timesfm(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
         serie_contexto = niveles[estacion].iloc[inicio:posicion + 1].to_numpy(dtype=np.float32)
         ventanas_contexto.append(serie_contexto)
 
+    # TimesFM es un modelo fundacional zero-shot preentrenado: no se entrena ni se reentrena con validación.
     modelo = obtener_modelo_timesfm()
     pronosticos_matriz, _ = modelo.forecast(horizon=MAXIMO_HORIZONTE_TIMESFM, inputs=ventanas_contexto)
     pronosticos_df = pd.DataFrame(

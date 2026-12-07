@@ -30,6 +30,7 @@ def ejecutar_persistencia(niveles: pd.DataFrame, observados: pd.DataFrame, estac
         pass
 
         # === Entrenamiento ===
+        # Persistencia no tiene parámetros entrenables (predice cambio cero); no requiere reentrenamiento con validación.
         pass
 
         # === Evaluación ===
@@ -52,6 +53,7 @@ def ejecutar_climatologia(niveles: pd.DataFrame, observados: pd.DataFrame, estac
         pass
 
         # === Entrenamiento ===
+        # Climatología usa únicamente la curva armónica ajustada en train; no usa validación ni se reentrena.
         pass
 
         # === Evaluación ===
@@ -79,6 +81,7 @@ def ejecutar_anomalia_amortiguada(niveles: pd.DataFrame, observados: pd.DataFram
         pass
 
         # === Entrenamiento ===
+        # Anomalía amortiguada estima phi solo en train sin selección en validación, por lo que no se reentrena.
         anomalia_hoy = tabla_train[col_anomalia]
         anomalia_futura = anomalia_hoy + tabla_train["cambio"] - tabla_train["climatologia_cambio_esperado"]
         phi = float((anomalia_hoy * anomalia_futura).sum() / (anomalia_hoy ** 2).sum())
