@@ -4,11 +4,13 @@ from pathlib import Path
 
 CARPETA_PROYECTO = Path(__file__).resolve().parent.parent
 
-# Serie auditada (data/auditoria/INFORME_AUDITORIA.md) sin imputados ni días aberrantes: 1981-01-01 a 2025-02-24.
+# Serie auditada (data/auditoria/INFORME_AUDITORIA.md) sin imputados ni días aberrantes, corregida y extendida con
+# INAMEH y Protección Civil (data/auditoria/scripts/11_serie_extendida.py): 1981-01-01 a 2026-12-07.
 # La construye data/auditoria/scripts/08_serie_completa.py. No se usa la hoja "Entrenar" (Ciudad Bolívar corrida un día
 # en 2020-2021). Ayacucho no tiene datos reales entre 2007-01-01 y 2008-11-30: ese hueco no se rellena.
-RUTA_DATOS = CARPETA_PROYECTO / "data" / "niveles_reales_1981_2025.csv"
+RUTA_DATOS = CARPETA_PROYECTO / "data" / "niveles_reales_1981_2026.csv"
 RUTA_LLUVIA = CARPETA_PROYECTO / "data" / "lluvia_subcuencas.csv"  # lo genera descargar_lluvia_gee.py
+RUTA_LLUVIA_PRELIM = CARPETA_PROYECTO / "data" / "lluvia_subcuencas_prelim.csv"  # días aún sin definitivo: descargar_chirps_prelim.py
 RUTA_ERA5 = CARPETA_PROYECTO / "data" / "era5_land_subcuencas.csv"  # lo genera descargar_era5_land_gee.py
 RUTA_DATOS_SIMULADOS = CARPETA_PROYECTO / "data" / "datos_rios.xlsx"  # solo para probar el control de calidad
 HOJA_DATOS_SIMULADOS = "Niveles"
@@ -20,10 +22,10 @@ COLUMNAS_EXCEL = {
 }
 
 # Desde qué fecha se entrena. "completo" aprovecha 1981-2008 (mejor en la prueba: ver experimento del 2026-10-29);
-# "reciente" usa solo el bloque continuo 2009-2025. La prueba (2020-2025) es la misma en ambos.
+# "reciente" usa solo el bloque continuo 2009-2026. La prueba (2020-2026) es la misma en ambos.
 RANGOS_ENTRENAMIENTO = {
-    "completo": {"inicio": "1981-01-01", "descripcion": "1981-2025 (salta el hueco de Ayacucho 2007-2008)"},
-    "reciente": {"inicio": "2009-01-01", "descripcion": "2009-2025"},
+    "completo": {"inicio": "1981-01-01", "descripcion": "1981-2026 (salta el hueco de Ayacucho 2007-2008)"},
+    "reciente": {"inicio": "2009-01-01", "descripcion": "2009-2026"},
 }
 RANGO = os.environ.get("RANGO_ENTRENAMIENTO", "completo")
 if RANGO not in RANGOS_ENTRENAMIENTO:
@@ -48,7 +50,9 @@ UMBRALES_ALERTA = {"Ciudad_Bolivar": 16.5}
 
 # Los supuestos cambios de Ciudad Bolívar (1987-05-15 y 2019-01-01) son pulsos de 7-10 días, no escalones:
 # frente a Caicara (t-4) la diferencia anual no cambia. Ver data/auditoria/INFORME_AUDITORIA.md, anexo D.
-CAMBIOS_DE_REFERENCIA = []
+# Palúa: INAMEH bajó su cero 0,43 m el 2020-01-01 (sus tablas y gráficos de 2020-2023 lo confirman). La serie ya viene
+# en la referencia actual desde 2020; esto lleva lo anterior a la misma referencia.
+CAMBIOS_DE_REFERENCIA = [("Palua", "2020-01-01", -0.43)]
 
 VECINAS_CONTROL = {
     "Ayacucho": [("Caicara", 14), ("Ciudad_Bolivar", 18)],

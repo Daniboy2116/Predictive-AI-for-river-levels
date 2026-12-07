@@ -28,7 +28,7 @@ def leer_argumentos() -> argparse.Namespace:
     lector.add_argument("--familias", nargs="+", choices=list(FAMILIAS.keys()), default=list(FAMILIAS.keys()),
                         help="familias a ejecutar (por defecto, todas)")
     lector.add_argument("--rango", choices=list(RANGOS_ENTRENAMIENTO.keys()) + ["ambos"], default=RANGO,
-                        help="datos de entrenamiento: completo (1981-2025), reciente (2009-2025) o ambos")
+                        help="datos de entrenamiento: completo (1981-2026), reciente (2009-2026) o ambos")
     return lector.parse_args()
 
 
@@ -79,7 +79,7 @@ def main() -> None:
     tabla = tabla.sort_values(["Estacion", "MAE"])
     tabla["MAE_cm"] = 100 * tabla["MAE"]
     tabla["RMSE_cm"] = 100 * tabla["RMSE"]
-    print("\n=== RESUMEN A " + str(HORIZONTE_PRINCIPAL) + " DÍAS (prueba 2020-2025) ===")
+    print("\n=== RESUMEN A " + str(HORIZONTE_PRINCIPAL) + " DÍAS (prueba 2020-2026) ===")
     columnas = ["Estacion", "Modelo", "MAE_cm", "RMSE_cm", "NSE", "Mejora_vs_persistencia"]
     print(tabla[columnas].to_string(index=False, float_format="%.3f"))
 

@@ -7,7 +7,7 @@ from sklearn.preprocessing import StandardScaler
 
 from src.configuracion import (
     ARMONICOS_CALENDARIO, ARMONICOS_CLIMATOLOGIA, CAMBIOS_DE_REFERENCIA, CARPETA_ESCALADORES, ESTACIONES,
-    FECHA_FIN_TRAIN, FECHA_FIN_VAL, INICIO_DATOS, MAXIMO_HUECO_INTERPOLADO, REZAGOS, RUTA_DATOS,
+    FECHA_FIN_TRAIN, FECHA_FIN_VAL, INICIO_DATOS, MAXIMO_HUECO_INTERPOLADO, REZAGOS, RUTA_DATOS, RUTA_LLUVIA_PRELIM,
     RUTA_ERA5, RUTA_LLUVIA, SUBCUENCAS_LLUVIA, VECINAS_CONTROL, VENTANA_ERA5_CAMBIO_SWVL3,
     VENTANA_ERA5_EVAPORACION, VENTANAS_ERA5_ESCORRENTIA, VENTANAS_LLUVIA, VENTANAS_MEDIA_MOVIL,
     VENTANAS_TENDENCIA,
@@ -41,8 +41,11 @@ def leer_excel(ruta, hoja, columnas) -> pd.DataFrame:
 
 
 def leer_lluvia(fechas: pd.DatetimeIndex) -> pd.DataFrame:
-    """Lluvia diaria (mm) por subcuenca, alineada a las fechas de los niveles (la genera descargar_lluvia_gee.py)."""
-    lluvia = pd.read_csv(RUTA_LLUVIA, index_col="Fecha", parse_dates=True)
+    """Lluvia diaria (mm) por subcuenca, alineada a las fechas de los niveles: CHIRPS definitivo (descargar_lluvia_gee.py)
+    y, para los días que aún no publica, el preliminar escalado (descargar_chirps_prelim.py)."""
+    definitiva = pd.read_csv(RUTA_LLUVIA, index_col="Fecha", parse_dates=True)
+    preliminar = pd.read_csv(RUTA_LLUVIA_PRELIM, index_col="Fecha", parse_dates=True)
+    lluvia = pd.concat([definitiva, preliminar.loc[preliminar.index > definitiva.index.max()]])
     return lluvia[SUBCUENCAS_LLUVIA].reindex(fechas)
 
 
@@ -185,8 +188,10 @@ def cargar_datos(ruta=RUTA_DATOS, inicio=INICIO_DATOS) -> tuple:
 
 
 def inicio_bloque_continuo(niveles: pd.DataFrame) -> pd.Timestamp:
-    """Primer día desde el que las cuatro estaciones no tienen huecos (los modelos de serie continua parten de aquí)."""
-    con_hueco = niveles.index[niveles.isna().any(axis=1)]
+    """Primer día desde el que las cuatro estaciones no tienen huecos en entrenamiento (los modelos de serie continua
+    parten de aquí). Los huecos de prueba (Ciudad Bolívar 2025-2026 sin publicar) no cuentan: esos días se descartan."""
+    hasta_train = niveles.loc[:FECHA_FIN_TRAIN]
+    con_hueco = hasta_train.index[hasta_train.isna().any(axis=1)]
     if len(con_hueco) == 0:
         return niveles.index[0]
     return con_hueco[-1] + pd.Timedelta(days=1)

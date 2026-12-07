@@ -67,8 +67,9 @@ def test_correccion_elimina_los_saltos():
 
 
 def test_imputacion_deja_solo_el_hueco_largo_y_mascara_correcta():
-    """Solo queda en NaN el hueco largo de Ayacucho (700 días); la máscara marca como no observados los NaN originales."""
-    pendientes = NIVELES.isna()
+    """Hasta 2025-02-24 solo queda en NaN el hueco largo de Ayacucho (700 días); después, Ciudad Bolívar tiene
+    huecos reales sin publicar (no se rellenan). La máscara marca como no observados los NaN originales."""
+    pendientes = NIVELES.isna().loc[:"2025-02-24"]
     assert pendientes.drop(columns="Ayacucho").sum().sum() == 0
     assert not pendientes["Ayacucho"].loc[:"2006-12-31"].any()
     assert not pendientes["Ayacucho"].loc["2008-12-01":].any()

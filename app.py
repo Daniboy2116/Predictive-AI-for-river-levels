@@ -1969,8 +1969,8 @@ with st.sidebar:
             list(RANGOS_ENTRENAMIENTO),
             format_func=lambda r: r.capitalize() + " · " + RANGOS_ENTRENAMIENTO[r]["descripcion"].split(" (")[0],
             help=(
-                "El rango completo (1981-2025, saltando el hueco de Ayacucho 2007-2008) "
-                "dio menor error en prueba que usar solo 2009-2025."
+                "El rango completo (1981-2026, saltando el hueco de Ayacucho 2007-2008) "
+                "dio menor error en prueba que usar solo 2009-2026."
             ),
         )
 
