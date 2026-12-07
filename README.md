@@ -18,24 +18,24 @@ Se comparan líneas base, modelos estadísticos, ensambles de árboles, redes ne
 
 | Modelo | C. Bolívar completo | C. Bolívar reciente | Palúa completo | Palúa reciente |
 |---|--:|--:|--:|--:|
-| Ensamble | 31.8 cm | 34.6 cm | 32.6 cm | 33.9 cm |
-| RandomForest | 33.1 cm | 37.5 cm | 32.8 cm | 35.5 cm |
-| XGBoost | 32.6 cm | 36.7 cm | 33.9 cm | 35.9 cm |
-| LightGBM | 33.3 cm | 36.5 cm | 33.4 cm | 35.0 cm |
-| Transformer | 35.2 cm | 40.2 cm | 37.8 cm | 39.6 cm |
-| LSTM | 35.5 cm | 40.2 cm | 36.5 cm | 39.8 cm |
-| Ridge | 37.5 cm | 37.1 cm | 35.1 cm | 36.6 cm |
-| CNN1D | 39.9 cm | 40.7 cm | 35.9 cm | 39.5 cm |
-| Prophet | 41.4 cm | 42.9 cm | 38.2 cm | 39.7 cm |
+| Ensamble | 32.0 cm | 33.6 cm | 32.6 cm | 34.2 cm |
+| XGBoost | 32.6 cm | 34.7 cm | 33.9 cm | 35.9 cm |
+| RandomForest | 33.1 cm | 37.4 cm | 32.8 cm | 35.4 cm |
+| LightGBM | 33.3 cm | 34.0 cm | 33.4 cm | 36.1 cm |
+| Transformer | 36.0 cm | 37.9 cm | 37.0 cm | 37.8 cm |
+| CNN1D | 36.1 cm | 38.8 cm | 36.2 cm | 38.0 cm |
+| LSTM | 36.5 cm | 38.3 cm | 36.7 cm | 37.6 cm |
+| Ridge | 36.8 cm | 36.1 cm | 35.2 cm | 37.3 cm |
+| Prophet | 41.5 cm | 42.9 cm | 38.2 cm | 39.7 cm |
 | SARIMAX | 47.1 cm | 46.8 cm | 40.4 cm | 40.7 cm |
-| AnomaliaAmortiguada | 52.7 cm | 53.2 cm | 45.0 cm | 44.7 cm |
+| AnomaliaAmortiguada | 52.7 cm | 53.2 cm | 44.9 cm | 44.7 cm |
 | TimesFM | 69.2 cm | 69.2 cm | 58.9 cm | 58.9 cm |
 | Persistencia | 102.0 cm | 102.0 cm | 77.0 cm | 77.0 cm |
 | Climatologia | 122.5 cm | 121.0 cm | 108.2 cm | 109.1 cm |
 
 `completo` entrena desde 1981 y `reciente` desde 2009; la prueba (2020–feb 2025) es la misma. Ordenado por el error en Ciudad Bolívar con el rango completo.
 
-*Nota (diciembre 2026):* las columnas `completo` del Ensamble y de los árboles ya incluyen ERA5-Land, el reentrenamiento con validación y los hiperparámetros de Optuna; el resto de la tabla (columnas `reciente` y demás modelos) conserva valores anteriores a esos cambios.
+*Nota (diciembre 2026):* todas las cifras incluyen ERA5-Land, el reentrenamiento con validación, los hiperparámetros de Optuna y las redes promediadas en 5 semillas.
 
 ## Inicio rápido
 
