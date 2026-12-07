@@ -15,14 +15,22 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
 - Las cuatro estaciones se usan como variables de entrada.
 
 ## Datos
-- Niveles reales: `data/niveles_reales_1981_2025.csv` (1981-01-01 a 2025-02-24), que arma
-  `data/auditoria/scripts/08_serie_completa.py` a partir de la auditoría (`data/auditoria/`) y de `data/niveles_reales.xlsx`
+- Niveles reales: `data/niveles_reales_1981_2026.csv` (1981-01-01 a 2026-12-05), que arma
+  `data/auditoria/scripts/11_serie_extendida.py` sobre `data/niveles_reales_1981_2025.csv` (script 08) con lo extraído de
+  los PDF de INAMEH (`09_inameh_pdf.py`, copias de archive.org 2017-2026 en `data/inameh/pdf/`, ignorado por git) y del
+  Telegram de Protección Civil (`10_telegram_pcivil.py`). Corrige los tramos 1-mar..31-dic corridos un día por el 29-feb
+  (Ayacucho 2021-2022, Caicara 2021, Palúa 2023-2024) y pone Palúa en la referencia de INAMEH (−0,43 m el 2020-01-01,
+  `CAMBIOS_DE_REFERENCIA`). Después del 2025-02-24 Ciudad Bolívar solo tiene ~260 de ~650 días (lo publicado): el resto
+  queda vacío y esas muestras se descartan. La serie termina el último día con las cuatro estaciones y lluvia.
+  `data/niveles_reales_1981_2025.csv` lo arma `data/auditoria/scripts/08_serie_completa.py` a partir de la auditoría (`data/auditoria/`) y de `data/niveles_reales.xlsx`
   (hoja `Niveles`, 2009-2025). No usar la hoja `Entrenar` (Ciudad Bolívar corrida 1 día en 2020-2021) ni los archivos
   imputados (Ayacucho 2007-2008 es sintético). Ayacucho no tiene datos reales entre 2007-01-01 y 2008-11-30: ese hueco
   **no se rellena**; las muestras cuyas entradas lo tocan se descartan.
   Los cambios de referencia de Ciudad Bolívar 1987 y 2019 resultaron ser pulsos transitorios, no escalones permanentes.
-- Lluvia: `data/lluvia_subcuencas.csv` (CHIRPS diario 1981-2025, media por subcuenca Meta, Guaviare, Apure, Ventuari y
-  Caroní), la genera `descargar_lluvia_gee.py` con Google Earth Engine.
+- Lluvia: `data/lluvia_subcuencas.csv` (CHIRPS diario definitivo 1981-2026, media por subcuenca Meta, Guaviare, Apure,
+  Ventuari y Caroní), la genera `descargar_lluvia_gee.py` con Google Earth Engine; los días que aún no tiene (~2 meses de
+  retraso) salen de `data/lluvia_subcuencas_prelim.csv` (CHIRPS v3 preliminar escalado por subcuenca,
+  `descargar_chirps_prelim.py`).
 - Suelo: `data/era5_land_subcuencas.csv` (ERA5-Land diario 1981-2026 por subcuenca: humedad del suelo, escorrentía,
   evaporación), la genera `descargar_era5_land_gee.py` con Google Earth Engine.
 - Solo para experimentos (`experimentos.py`): `data/indices_climaticos.csv` y `data/guri_nivel.csv` (no mejoraron,
@@ -30,7 +38,7 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
   `data/glofas/`, ignorados por git; tampoco mejoró).
 - **Rango de entrenamiento** (`RANGO_ENTRENAMIENTO`, `src/configuracion.py`): `completo` (desde 1981) o `reciente`
   (desde 2009). `python main.py --rango completo|reciente|ambos`. Cada rango guarda sus resultados en `outputs/<rango>/`.
-  La prueba (2020–2025) es la misma en los dos, así que son comparables.
+  La prueba (2020–2026) es la misma en los dos, así que son comparables.
 - `create_dummy_data.py` → `data/datos_rios.xlsx` queda solo para probar el control de calidad (saltos conocidos).
 
 ## Estructura
@@ -41,7 +49,7 @@ descargar_era5_land_gee.py  # ERA5-Land por subcuenca (Earth Engine)
 descargar_indices_climaticos.py, descargar_guri.py, descargar_glofas.py  # datos solo para experimentos
 experimentos.py             # banco de experimentos de variables (esquemas validacion y bloques 2010-2019)
 ajustar_hiperparametros.py  # búsqueda Optuna de hiperparámetros de los árboles sobre los bloques 2010-2019
-data/niveles_reales_1981_2025.csv
+data/niveles_reales_1981_2026.csv
 data/lluvia_subcuencas.csv
 src/__init__.py
 src/configuracion.py        # estaciones, horizontes, rango de entrenamiento, fechas de corte, rutas, semilla
@@ -79,7 +87,7 @@ pytest.ini
    w ∈ {1, 3, 7, 15, 30}, medias móviles de 7 y 30 días y anomalía (las cuatro estaciones), y lluvia acumulada
    (3, 7, 15, 30 y 60 días) en las cinco subcuencas, y ERA5-Land por subcuenca (humedad del suelo swvl2-4, cambio de
    swvl3 a 7 días, escorrentía acumulada 7/30/90 días, evaporación acumulada 30 días), solo con datos hasta t.
-4. **Split cronológico estricto por años:** validación 2017–2019 y prueba 2020–2025 (según la fecha objetivo t+h);
+4. **Split cronológico estricto por años:** validación 2017–2019 y prueba 2020–2026 (según la fecha objetivo t+h);
    el entrenamiento es todo lo anterior a 2017 desde el inicio del rango elegido. **Nunca** mezclar aleatoriamente.
    La climatología armónica y los escaladores (Z-Score, guardados con joblib) se ajustan **solo con train** para evitar
    *data leakage*. Todos los modelos se entrenan con train; validación sirve para *early stopping*, selección y para

@@ -9,7 +9,7 @@ Se comparan líneas base, modelos estadísticos, ensambles de árboles, redes ne
 - **Pronóstico de cualquier día de 1 a 14 días:** en el dashboard (pestaña *Pronóstico por día*) se elige una fecha de
   emisión y cuántos días ver (1 a 14) y aparece la trayectoria de cada modelo junto al nivel observado. Con la fecha más
   reciente se ve el **pronóstico operativo**: los 14 días siguientes al último dato (24-feb-2025).
-- **Dos rangos de entrenamiento:** `completo` (1981–2025) o `reciente` (2009–2025), con la misma prueba 2020–2025 para
+- **Dos rangos de entrenamiento:** `completo` (1981–2026) o `reciente` (2009–2026), con la misma prueba 2020–2026 para
   poder compararlos. Se elige en la app o con `python main.py --rango`.
 - **Evaluación honesta por horizonte:** MAE, RMSE y NSE para cada horizonte de 1 a 14 días, solo con días observados.
 - **Comparación de 14 modelos** y análisis de qué grupos de variables aportan más.
@@ -87,10 +87,14 @@ se implementa dos veces: `main.py` es el único que entrena y la app solo lee su
 
 ## Datos
 
-1. **Niveles:** `data/niveles_reales_1981_2025.csv` (diario, 1981-01-01 a 2025-02-24, una columna por estación, en
-   metros). Lo arma `data/auditoria/scripts/08_serie_completa.py` con la serie auditada (`data/auditoria/`, fuente: hojas por
-   estación de `DATOS RIO ORINOCO.xlsx`; sin imputados ni días aberrantes) y `data/niveles_reales.xlsx` (2009–2025).
-2. **Lluvia:** `data/lluvia_subcuencas.csv` (CHIRPS diario 1981–2025, mm/día, promedio de las subcuencas Meta, Guaviare,
+1. **Niveles:** `data/niveles_reales_1981_2026.csv` (diario, 1981-01-01 a 2026-12-05, una columna por estación, en
+   metros). Lo arma `data/auditoria/scripts/11_serie_extendida.py`: corrige días corridos y la referencia de Palúa y añade
+   2025-2026 con los PDF de INAMEH (`09_inameh_pdf.py`, validado al cm contra la serie auditada en
+   `data/auditoria/inameh_validacion.md`) y el Telegram de Protección Civil (`10_telegram_pcivil.py`). Ciudad Bolívar
+   después de feb-2025 solo tiene lo publicado (~40 % de los días). La base 1981-2025 la arma
+   `data/auditoria/scripts/08_serie_completa.py` con la serie auditada (`data/auditoria/`, fuente: hojas por
+   estación de `DATOS RIO ORINOCO.xlsx`; sin imputados ni días aberrantes) y `data/niveles_reales.xlsx` (2009–2026).
+2. **Lluvia:** `data/lluvia_subcuencas.csv` (CHIRPS diario 1981–2026 + preliminar v3 para los últimos días con `descargar_chirps_prelim.py`, mm/día, promedio de las subcuencas Meta, Guaviare,
    Apure, Ventuari y Caroní). Se genera con `python descargar_lluvia_gee.py --proyecto ID_DEL_PROYECTO` (requiere una
    cuenta de Google con Earth Engine y haber ejecutado `earthengine authenticate`). Las cajas de cada subcuenca son
    rectángulos aproximados.
@@ -131,7 +135,7 @@ descargar_guri.py           # nivel del embalse de Guri por altimetría (solo ex
 descargar_glofas.py         # caudales GloFAS v4 EWDS/Copernicus (solo experimentos; descartado)
 experimentos.py             # banco de experimentos de variables (--experimentos, --esquema, --horizontes)
 ajustar_hiperparametros.py  # búsqueda Optuna (TPE + MedianPruner) sobre bloques 2010-2019
-data/niveles_reales_1981_2025.csv   # niveles reales auditados
+data/niveles_reales_1981_2026.csv   # niveles reales auditados, corregidos y extendidos
 data/lluvia_subcuencas.csv  # lluvia diaria por subcuenca
 data/era5_land_subcuencas.csv       # ERA5-Land diario por subcuenca (en producción)
 data/indices_climaticos.csv # índices climáticos (experimentos; descartado)
