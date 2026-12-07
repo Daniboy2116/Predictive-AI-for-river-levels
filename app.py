@@ -9,7 +9,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.configuracion import (
-    CARPETA_BASE_SALIDA, CARPETA_PROYECTO, ESTACIONES, FECHA_FIN_TRAIN, FECHA_FIN_VAL, HORIZONTE_MAXIMO,
+    CAJAS_SUBCUENCAS, CARPETA_BASE_SALIDA, CARPETA_PROYECTO, ESTACIONES, FECHA_FIN_TRAIN, FECHA_FIN_VAL,
+    HORIZONTE_MAXIMO,
     NOMBRES_ESTACIONES, RANGOS_ENTRENAMIENTO, RUTA_LLUVIA, SUBCUENCAS_LLUVIA, UMBRALES_ALERTA,
 )
 from src.eventos import (
@@ -45,30 +46,54 @@ COLORES_ESTACIONES = {
 ESTACIONES_GEO = {
     "Ayacucho": {
         "nombre": "Puerto Ayacucho",
+        "nombre_mapa": "Puerto Ayacucho",
         "lat": 5.6606,
         "lon": -67.6256,
         "tipo": "Entrada (Aguas arriba)",
+        "badge": "Entrada · Aguas arriba",
+        "es_objetivo": False,
+        "viaje_siguiente": "~14 días",
+        "detalle_corto": "~14 días a Caicara",
+        "posicion_etiqueta": "bottom right",
         "descripcion": "Estación cabecera de la cuenca media. Tiempo de viaje a Caicara: ~14 días.",
     },
     "Caicara": {
         "nombre": "Caicara del Orinoco",
+        "nombre_mapa": "Caicara",
         "lat": 7.6228,
         "lon": -66.1628,
         "tipo": "Intermedia (Aguas arriba)",
+        "badge": "Intermedia · Aguas arriba",
+        "es_objetivo": False,
+        "viaje_siguiente": "~4 días",
+        "detalle_corto": "~4 días a C. Bolívar",
+        "posicion_etiqueta": "top left",
         "descripcion": "Punto de confluencia con el río Apure. Tiempo de viaje a Ciudad Bolívar: ~4 días.",
     },
     "Ciudad_Bolivar": {
         "nombre": "Ciudad Bolívar",
+        "nombre_mapa": "Ciudad Bolívar",
         "lat": 8.1406,
         "lon": -63.5481,
         "tipo": "Objetivo de Pronóstico",
+        "badge": "Objetivo de pronóstico",
+        "es_objetivo": True,
+        "viaje_siguiente": None,
+        "detalle_corto": "Angostura",
+        "posicion_etiqueta": "bottom center",
         "descripcion": "Estación hidrométrica histórica (Angostura). Umbral de alerta por crecida: 16.50 m.",
     },
     "Palua": {
         "nombre": "Palúa (San Félix)",
+        "nombre_mapa": "Palúa",
         "lat": 8.3567,
         "lon": -62.6844,
         "tipo": "Objetivo de Pronóstico",
+        "badge": "Objetivo de pronóstico",
+        "es_objetivo": True,
+        "viaje_siguiente": None,
+        "detalle_corto": "Confluencia Caroní",
+        "posicion_etiqueta": "top right",
         "descripcion": "Confluencia del Río Caroní con el Orinoco en Ciudad Guayana.",
     },
 }
@@ -120,6 +145,7 @@ ESTILO_CSS = """
     --dur-rapida: 160ms;
     --dur-media: 240ms;
     --curva: cubic-bezier(.2, .8, .2, 1);
+    --alto-header: 2.75rem;
 }
 
 @keyframes aparecer {
@@ -140,7 +166,28 @@ ESTILO_CSS = """
 }
 header[data-testid="stHeader"],
 [data-testid="stAppHeader"] {
-    background: transparent;
+    height: var(--alto-header) !important;
+    min-height: var(--alto-header) !important;
+    background: rgba(230, 237, 243, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+[data-testid="stMain"] {
+    overflow-x: hidden;
+}
+[data-testid="stMainBlockContainer"] {
+    max-width: 1560px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: calc(var(--alto-header) + 0.6rem) 2rem 2.75rem 2rem;
+}
+@media (max-width: 1360px) {
+    [data-testid="stMainBlockContainer"] {
+        padding: calc(var(--alto-header) + 0.5rem) 1.35rem 2.25rem 1.35rem;
+    }
+}
+[data-testid="stMain"] [data-testid="stVerticalBlock"] {
+    gap: 0.8rem;
 }
 .stApp a {
     color: var(--c-acento);
@@ -153,11 +200,16 @@ header[data-testid="stHeader"],
 .stApp h4 {
     color: var(--c-texto);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+}
+[data-testid="stCaptionContainer"] {
+    opacity: 1 !important;
 }
 [data-testid="stMain"] [data-testid="stCaptionContainer"],
 [data-testid="stMain"] [data-testid="stCaptionContainer"] p {
     color: var(--c-texto-2);
+    font-size: 0.82rem;
+    line-height: 1.45;
 }
 
 /* Barra lateral oscura (25 % río profundo) */
@@ -165,6 +217,24 @@ section[data-testid="stSidebar"] {
     background: var(--c-profundo);
     color: var(--c-profundo-texto);
     border-right: 1px solid var(--c-profundo-borde);
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] {
+    min-height: var(--alto-header);
+    height: var(--alto-header);
+    padding: 0.35rem 0.9rem 0 0.9rem;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+    padding: 0.4rem 0.9rem 1.15rem 0.9rem;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {
+    gap: 0.6rem;
+}
+section[data-testid="stSidebar"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
+    gap: 0.5rem;
+    padding: 0.75rem 0.85rem;
+    border-color: var(--c-profundo-borde);
+    border-radius: var(--radio-md);
+    background: rgba(20, 61, 94, 0.48);
 }
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
@@ -181,9 +251,47 @@ section[data-testid="stSidebar"] a {
     color: #7dd3fc;
 }
 section[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
-section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p,
-section[data-testid="stSidebar"] .seccion-titulo {
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
     color: var(--c-profundo-tenue);
+    font-size: 0.77rem;
+    line-height: 1.4;
+}
+section[data-testid="stSidebar"] .seccion-titulo {
+    margin: 0 0 0.15rem 0;
+    color: var(--c-profundo-tenue);
+    font-size: 0.69rem;
+    letter-spacing: 0.055em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
+    margin-bottom: 0.25rem;
+}
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.3;
+}
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] {
+    gap: 0.35rem;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    align-items: center;
+    padding: 0.28rem 0.45rem;
+    border-radius: var(--radio-sm);
+    transition: background-color var(--dur-rapida) var(--curva);
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
+    font-size: 0.83rem;
+    line-height: 1.3;
+}
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label:not(:has(input:checked)) > div:first-of-type > div:first-child {
+    border: 1.5px solid var(--c-profundo-tenue) !important;
+    background-color: var(--c-profundo) !important;
 }
 section[data-testid="stSidebar"] [data-testid="stTooltipIcon"],
 section[data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"] svg {
@@ -206,6 +314,8 @@ section[data-testid="stSidebar"] .stButton > button {
     background: var(--c-profundo-2);
     border: 1px solid var(--c-profundo-borde);
     color: var(--c-profundo-texto);
+    font-size: 0.85rem;
+    font-weight: 500;
 }
 section[data-testid="stSidebar"] .stButton > button:hover:not(:disabled) {
     background: var(--c-acento);
@@ -239,41 +349,54 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
 
 /* Banda de cabecera */
 .cabecera {
-    margin: 0 0 1.25rem 0;
-    padding: 1.5rem 1.75rem;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin: 0 0 0.35rem 0;
+    padding: 1.25rem 1.6rem;
+    border: 1px solid var(--c-profundo-borde);
     border-radius: var(--radio-lg);
-    background: var(--c-profundo);
+    background: linear-gradient(135deg, var(--c-profundo) 0%, var(--c-profundo-2) 100%);
     box-shadow: var(--sombra-2);
+}
+.cabecera-principal {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
 .cabecera h1 {
     margin: 0;
     padding: 0;
     color: #ffffff;
-    font-size: 1.75rem;
+    font-size: clamp(1.32rem, 1.85vw, 1.7rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     line-height: 1.2;
 }
 .cabecera p {
-    margin: 0.35rem 0 0.9rem 0;
+    margin: 0.3rem 0 0.85rem 0;
     color: var(--c-profundo-texto);
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+    line-height: 1.4;
 }
 .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.45rem;
 }
 .chip {
     display: inline-flex;
     align-items: baseline;
     gap: 0.4rem;
-    padding: 0.25rem 0.75rem;
+    padding: 0.22rem 0.7rem;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 9999px;
     background: rgba(255, 255, 255, 0.08);
-    font-size: 0.78rem;
-    line-height: 1.5;
+    font-size: 0.77rem;
+    line-height: 1.45;
 }
 .chip-etiqueta {
     color: var(--c-profundo-tenue);
@@ -282,8 +405,95 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     color: #ffffff;
     font-weight: 600;
 }
+.cabecera-estado {
+    flex: 0 0 auto;
+    width: 332px;
+    max-width: 100%;
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radio-md);
+    background: rgba(12, 45, 72, 0.42);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.cabecera-estado-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+}
+.cabecera-estado-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.cabecera-estado-punto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--estado-color, var(--c-acento));
+    flex: none;
+}
+.cabecera-estado-pct {
+    color: var(--c-profundo-tenue);
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.cabecera-progreso {
+    width: 100%;
+    height: 5px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.cabecera-progreso-relleno {
+    height: 100%;
+    border-radius: 9999px;
+    background: var(--estado-color, var(--c-acento));
+}
+.cabecera-estado-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-top: 0.15rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.cabecera-meta-fila {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+.cabecera-meta-clave {
+    color: var(--c-profundo-tenue);
+    white-space: nowrap;
+}
+.cabecera-meta-valor {
+    color: #ffffff;
+    font-weight: 600;
+    text-align: right;
+}
+@media (max-width: 1080px) {
+    .cabecera {
+        flex-direction: column;
+        gap: 1rem;
+    }
+    .cabecera-estado {
+        width: 100%;
+    }
+}
+
 .seccion-titulo {
-    margin: 0 0 0.5rem 0;
+    margin: 0 0 0.35rem 0;
     color: var(--c-texto-2);
     font-size: 0.72rem;
     font-weight: 600;
@@ -308,10 +518,76 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     background: var(--c-resalto);
 }
 
-/* Tarjetas de métricas y avisos */
+/* Encabezado compacto de bloques en el cuerpo principal */
+.bloque-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+    margin: 0.2rem 0 0.1rem 0;
+}
+.bloque-encabezado h3,
+.bloque-encabezado h4 {
+    margin: 0;
+    padding: 0;
+    color: var(--c-texto);
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+}
+.bloque-encabezado h3 {
+    font-size: 1.2rem;
+}
+.bloque-encabezado h4 {
+    font-size: 1.05rem;
+}
+.bloque-subtitulo {
+    margin: 0.2rem 0 0 0;
+    color: var(--c-texto-2);
+    font-size: 0.87rem;
+    line-height: 1.45;
+}
+.bloque-nota {
+    color: var(--c-texto-3);
+    font-size: 0.79rem;
+    line-height: 1.35;
+}
+
+/* Cuadrícula y tarjetas de métricas de igual altura */
+.tarjetas-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+    align-items: stretch;
+    margin: 0 0 0.25rem 0;
+}
+@media (max-width: 1020px) {
+    .tarjetas-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    .tarjetas-grid {
+        grid-template-columns: 1fr;
+    }
+}
+[data-testid="stHorizontalBlock"]:has(.tarjeta) {
+    align-items: stretch;
+}
+[data-testid="stColumn"]:has(.tarjeta),
+[data-testid="stColumn"]:has(.tarjeta) > [data-testid="stVerticalBlock"],
+[data-testid="stColumn"]:has(.tarjeta) [data-testid="stElementContainer"]:has(.tarjeta),
+[data-testid="stColumn"]:has(.tarjeta) [data-testid="stMarkdown"]:has(.tarjeta),
+[data-testid="stColumn"]:has(.tarjeta) [data-testid="stMarkdownContainer"]:has(.tarjeta) {
+    height: 100%;
+}
 .tarjeta {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
     min-width: 0;
-    padding: 0.85rem 1rem;
+    padding: 0.9rem 1.05rem;
     border: 1px solid var(--c-borde);
     border-radius: var(--radio-md);
     background: var(--c-superficie);
@@ -321,9 +597,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
 .tarjeta::before {
     content: "";
     display: block;
-    width: 20px;
+    width: 22px;
     height: 3px;
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.55rem;
     border-radius: 2px;
     background: var(--acento, var(--c-acento));
 }
@@ -338,23 +614,30 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     line-height: 1.25;
 }
 .tarjeta-valor {
-    margin-top: 0.15rem;
+    margin-top: 0.2rem;
     color: var(--c-texto);
-    font-size: 1.5rem;
+    font-size: clamp(1.3rem, 1.65vw, 1.58rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+    letter-spacing: -0.025em;
+    line-height: 1.18;
     white-space: nowrap;
 }
 .tarjeta-detalle {
-    margin-top: 0.35rem;
+    margin-top: auto;
+    padding-top: 0.45rem;
     color: var(--c-texto-2);
     font-size: 0.78rem;
-    line-height: 1.35;
+    line-height: 1.38;
 }
 .linea {
     display: block;
-    margin-top: 0.1rem;
+    margin-top: 0.12rem;
+}
+.linea:first-child {
+    margin-top: 0;
+}
+.linea-tenue {
+    color: var(--c-texto-3);
 }
 .delta-sube {
     color: var(--c-sube);
@@ -376,7 +659,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     font-weight: 600;
 }
 .aviso {
-    margin: 0.25rem 0 1rem 0;
+    margin: 0.25rem 0 0.75rem 0;
     padding: 0.8rem 1.1rem;
     border: 1px solid color-mix(in srgb, var(--acento) 22%, var(--c-borde));
     border-left: 4px solid var(--acento);
@@ -444,8 +727,8 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
 .particion-barra {
     display: flex;
     gap: 2px;
-    height: 10px;
-    margin: 0.25rem 0 0.8rem 0;
+    height: 9px;
+    margin: 0.15rem 0 0.65rem 0;
     overflow: hidden;
     border-radius: 9999px;
 }
@@ -465,20 +748,21 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
 .particion-leyenda {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: 0.4rem;
+    padding-bottom: 0.1rem;
 }
 .particion-item {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
-    font-size: 0.78rem;
-    line-height: 1.3;
+    gap: 0.45rem;
+    font-size: 0.77rem;
+    line-height: 1.28;
 }
 .particion-punto {
     flex: none;
     width: 8px;
     height: 8px;
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
     border-radius: 50%;
 }
 .particion-nombre {
@@ -496,24 +780,33 @@ section[data-testid="stSidebar"] .particion-fechas {
     color: var(--c-profundo-tenue);
 }
 
-/* Pestañas tipo segmentado (Streamlit 1.66 usa react-aria: role="tablist" y data-testid="stTab") */
+/* Pestañas tipo segmentado a ancho completo y fijas bajo el header */
 [role="tablist"] {
-    gap: 0.25rem;
-    width: fit-content;
+    position: sticky;
+    top: calc(var(--alto-header) + 0.35rem);
+    z-index: 80;
+    display: flex;
+    width: 100%;
     max-width: 100%;
+    gap: 4px;
+    margin: 0.25rem 0 0.6rem 0;
     padding: 4px;
     overflow-x: auto;
-    border: none;
+    border: 1px solid var(--c-profundo-borde);
     border-radius: var(--radio-md);
     background: var(--c-profundo);
+    box-shadow: 0 0 0 6px var(--c-fondo), var(--sombra-2);
 }
 [role="tablist"]::after,
 [data-testid="stTab"] .react-aria-SelectionIndicator {
     display: none;
 }
 [data-testid="stTab"] {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: max-content;
     height: auto;
-    padding: 0.45rem 1rem;
+    padding: 0.48rem 0.9rem;
     border: none;
     border-radius: var(--radio-sm);
     background: transparent;
@@ -527,7 +820,7 @@ section[data-testid="stSidebar"] .particion-fechas {
 }
 [data-testid="stTab"]:hover {
     color: #ffffff;
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.08);
 }
 [data-testid="stTab"][aria-selected="true"] {
     background: var(--c-acento);
@@ -536,41 +829,87 @@ section[data-testid="stSidebar"] .particion-fechas {
 }
 [data-testid="stTab"] p {
     color: inherit;
-    font-size: 0.9rem;
-    font-weight: 500;
+    font-size: 0.88rem;
+    font-weight: 550;
 }
 
-/* Contenedores de gráficas, tablas, expanders e inputs del cuerpo principal */
+/* Contenedores de gráficas, tablas, expanders e inputs sin bordes dobles */
 [data-testid="stPlotlyChart"] {
-    padding: 8px;
+    padding: 10px 10px 6px 10px;
     overflow: hidden;
     border: 1px solid var(--c-borde);
     border-radius: var(--radio-lg);
     background: var(--c-superficie);
     box-shadow: var(--sombra-1);
 }
+[data-testid="stExpander"] [data-testid="stPlotlyChart"],
+[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stPlotlyChart"] {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
 [data-testid="stDataFrame"] {
+    border: none;
+    background: transparent;
+    overflow: visible;
+}
+[data-testid="stDataFrame"] [data-testid="stDataFrameResizable"] {
     overflow: hidden;
     border: 1px solid var(--c-borde);
     border-radius: var(--radio-md);
     background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
+}
+[data-testid="stExpander"] [data-testid="stDataFrame"] [data-testid="stDataFrameResizable"] {
+    box-shadow: none;
 }
 [data-testid="stMain"] [data-testid="stExpander"] details {
-    border-color: var(--c-borde);
+    border: 1px solid var(--c-borde);
     border-radius: var(--radio-md);
     background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
 }
 [data-testid="stMain"] [data-baseweb="select"] > div,
 [data-testid="stMain"] [data-baseweb="input"] {
     border-color: var(--c-borde);
+    border-radius: var(--radio-sm);
     background-color: var(--c-superficie);
     color: var(--c-texto);
+}
+[data-testid="stMain"] [data-testid="stDateInput"] > div {
+    border: none;
+    background: transparent;
 }
 [data-testid="stMain"] [data-testid="stSlider"] {
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--c-borde);
     border-radius: var(--radio-md);
     background: var(--c-superficie);
+}
+[data-testid="stMain"] [data-testid="stColumn"]:last-child [data-testid="stElementContainer"]:has([data-testid="stRadio"]) {
+    margin-left: auto;
+}
+[data-testid="stMain"] [data-testid="stRadio"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    padding: 0.25rem 0.35rem;
+    border: 1px solid var(--c-borde);
+    border-radius: var(--radio-md);
+    background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
+}
+[data-testid="stMain"] [data-testid="stRadio"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] label {
+    padding: 0.22rem 0.55rem;
+    border-radius: var(--radio-sm);
+}
+[data-testid="stMain"] [data-testid="stRadio"] [data-testid="stRadioGroup"][aria-orientation="horizontal"] label p {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--c-texto);
+    white-space: nowrap;
 }
 
 /* Pills de modelos: en varias líneas y con acento teal al seleccionar */
@@ -643,15 +982,19 @@ section[data-testid="stSidebar"] .particion-fechas {
 .aviso {
     animation: aparecer var(--dur-media) var(--curva) backwards;
 }
+.tarjetas-grid > .tarjeta:nth-child(2),
 [data-testid="stColumn"]:nth-child(2) .tarjeta {
     animation-delay: 40ms;
 }
+.tarjetas-grid > .tarjeta:nth-child(3),
 [data-testid="stColumn"]:nth-child(3) .tarjeta {
     animation-delay: 80ms;
 }
+.tarjetas-grid > .tarjeta:nth-child(4),
 [data-testid="stColumn"]:nth-child(4) .tarjeta {
     animation-delay: 120ms;
 }
+.tarjetas-grid > .tarjeta:nth-child(n+5),
 [data-testid="stColumn"]:nth-child(n+5) .tarjeta {
     animation-delay: 160ms;
 }
@@ -735,14 +1078,96 @@ def chip_estado(etiqueta: str, valor: str) -> str:
     )
 
 
-def cabecera_dashboard(chips: list[str]) -> str:
-    """Devuelve la cabecera compacta: título, subtítulo y fila de chips de estado."""
+ROLES_ESTACIONES_CORTOS = {
+    "Ayacucho": "Cabecera · cuenca media",
+    "Caicara": "Intermedia · confluencia Apure",
+    "Ciudad_Bolivar": "Objetivo · cota alerta 16,5 m",
+    "Palua": "Objetivo · confluencia Caroní",
+}
+
+
+def resumen_operativo_cabecera(
+    resumen_cb: dict[str, Any] | None,
+    fecha_referencia: pd.Timestamp | None,
+    predicciones: pd.DataFrame,
+) -> str:
+    """Resumen operativo para el lado derecho de la cabecera sin repetir cifras de los KPIs."""
+    umbral_cb = UMBRALES_ALERTA.get("Ciudad_Bolivar")
+    estado_texto = "Sin lectura reciente"
+    estado_color = "var(--c-profundo-tenue)"
+    porcentaje = 0.0
+    etiqueta_pct = "Sin umbral"
+
+    if resumen_cb is not None and umbral_cb:
+        nivel_cb = float(resumen_cb["nivel"])
+        distancia = umbral_cb - nivel_cb
+        porcentaje = max(0.0, min(100.0, (nivel_cb / umbral_cb) * 100.0))
+        etiqueta_pct = f"{numero(porcentaje, 0)} % de cota"
+        if distancia < 0:
+            estado_texto = "Alerta por crecida"
+            estado_color = "var(--c-alerta)"
+        elif distancia < 1.5:
+            estado_texto = "Atención por crecida"
+            estado_color = "var(--c-resalto)"
+        else:
+            estado_texto = "Vigilancia normal"
+            estado_color = "#38bdf8"
+
+    filas_meta = []
+    if fecha_referencia is not None:
+        temporada = clasificar_temporada(fecha_referencia)
+        filas_meta.append(
+            '<div class="cabecera-meta-fila">'
+            '<span class="cabecera-meta-clave">Temporada</span>'
+            f'<span class="cabecera-meta-valor">{temporada["nombre"]}</span>'
+            "</div>"
+        )
+    if not predicciones.empty and "Emision" in predicciones.columns:
+        emision_max = pd.Timestamp(predicciones["Emision"].max())
+        fin_pronostico = emision_max + pd.Timedelta(days=HORIZONTE_MAXIMO)
+        ventana = f"{(emision_max + pd.Timedelta(days=1)).strftime('%d/%m')} – {fin_pronostico.strftime('%d/%m/%Y')}"
+        filas_meta.append(
+            '<div class="cabecera-meta-fila">'
+            '<span class="cabecera-meta-clave">Pronóstico vigente</span>'
+            f'<span class="cabecera-meta-valor">{ventana}</span>'
+            "</div>"
+        )
+    else:
+        filas_meta.append(
+            '<div class="cabecera-meta-fila">'
+            '<span class="cabecera-meta-clave">Pronóstico vigente</span>'
+            '<span class="cabecera-meta-valor">Pendiente de entrenar</span>'
+            "</div>"
+        )
+
+    return (
+        f'<div class="cabecera-estado" style="--estado-color: {estado_color}">'
+        '<div class="cabecera-estado-top">'
+        '<span class="cabecera-estado-badge">'
+        '<span class="cabecera-estado-punto"></span>'
+        f"Ciudad Bolívar · {estado_texto}"
+        "</span>"
+        f'<span class="cabecera-estado-pct">{etiqueta_pct}</span>'
+        "</div>"
+        '<div class="cabecera-progreso">'
+        f'<div class="cabecera-progreso-relleno" style="width: {porcentaje:.1f}%"></div>'
+        "</div>"
+        f'<div class="cabecera-estado-meta">{"".join(filas_meta)}</div>'
+        "</div>"
+    )
+
+
+def cabecera_dashboard(chips: list[str], estado_html: str = "") -> str:
+    """Devuelve la cabecera compacta: título, subtítulo, chips y resumen operativo derecho."""
     html_chips = "".join(chips)
     return (
         '<div class="cabecera">'
+        '<div class="cabecera-principal">'
         "<h1>Sistema de Predicción de Niveles del Río Orinoco</h1>"
-        "<p>Visualización histórica y pronóstico por día de 1 a 14 días</p>"
+        "<p>Visualización histórica y pronóstico operativo diario de 1 a 14 días</p>"
         f'<div class="chips">{html_chips}</div>'
+        "</div>"
+        f"{estado_html}"
         "</div>"
     )
 
@@ -785,16 +1210,18 @@ def detalle_umbral(nivel: float, umbral: float) -> str:
 
 
 def html_kpi_estacion(estacion: str, resumen: dict[str, Any] | None, fecha_referencia: pd.Timestamp) -> str:
-    """Tarjeta 'Ahora en el río' de una estación: nivel actual, cambio en 7 días y distancia al umbral."""
+    """Tarjeta 'Ahora en el río' de una estación: nivel actual, cambio en 7 días y referencia."""
     nombre = NOMBRES_ESTACIONES.get(estacion, estacion)
     color = COLORES_ESTACIONES.get(estacion)
     if resumen is None:
-        return tarjeta_metrica("—", nombre, color, linea_detalle("Sin datos observados"))
+        return tarjeta_metrica("—", nombre, color, linea_detalle("Sin datos observados", "linea-tenue"))
     detalle = detalle_cambio(resumen["cambio"])
     if estacion in UMBRALES_ALERTA:
         detalle += detalle_umbral(resumen["nivel"], UMBRALES_ALERTA[estacion])
+    elif estacion in ROLES_ESTACIONES_CORTOS:
+        detalle += linea_detalle(ROLES_ESTACIONES_CORTOS[estacion], "linea-tenue")
     if resumen["fecha"] != fecha_referencia:
-        detalle += linea_detalle("Último dato: " + resumen["fecha"].strftime("%d/%m/%Y"))
+        detalle += linea_detalle("Último dato: " + resumen["fecha"].strftime("%d/%m/%Y"), "linea-tenue")
     return tarjeta_metrica(f"{numero(resumen['nivel'])} m", nombre, color, detalle)
 
 
@@ -853,7 +1280,14 @@ def estilo_grafica(fig: go.Figure, titulo: str, eje_y: str = "Nivel (m)", altura
         hovermode="x unified",
         hoverlabel=hoverlabel_base(),
         font=dict(family=FUENTE_GRAFICA, size=12, color=COLOR_TEXTO_GRAFICA),
-        title=dict(text=titulo, x=0.01, y=0.98, yanchor="top", font=dict(size=15, color=COLOR_TEXTO_GRAFICA)),
+        title=dict(
+            text=titulo,
+            x=0.005,
+            xanchor="left",
+            y=0.985,
+            yanchor="top",
+            font=dict(size=15, color=COLOR_TEXTO_GRAFICA),
+        ),
         paper_bgcolor=COLOR_FONDO_GRAFICA,
         plot_bgcolor=COLOR_FONDO_GRAFICA,
         yaxis=dict(
@@ -861,31 +1295,40 @@ def estilo_grafica(fig: go.Figure, titulo: str, eje_y: str = "Nivel (m)", altura
             gridcolor=COLOR_REJILLA,
             zeroline=False,
             showline=False,
+            automargin=True,
             tickfont=dict(size=11, color=COLOR_EJE),
         ),
         xaxis=dict(
             gridcolor=COLOR_REJILLA,
             zeroline=False,
             linecolor=COLOR_REJILLA,
+            automargin=True,
             tickfont=dict(size=11, color=COLOR_EJE),
         ),
         legend=dict(
             orientation="h",
-            x=0.01,
-            y=1.0,
+            x=0.0,
+            xanchor="left",
+            y=1.015,
             yanchor="bottom",
+            bgcolor="rgba(0, 0, 0, 0)",
             font=dict(size=12, color=COLOR_EJE),
         ),
-        margin=dict(l=12, r=12, t=104, b=12),  # espacio para el título y una leyenda de hasta dos filas
+        margin=dict(l=12, r=16, t=86, b=16),
     )
 
 
 def etiquetar(fig: go.Figure, x, texto: str, color: str, fila: int = 0, anclaje: str = "right") -> None:
     """Etiqueta dentro de la gráfica con fondo bruma clara; cada fila usa una altura distinta para que no se superpongan."""
+    desplazamiento_x = -6 if anclaje == "right" else (6 if anclaje == "left" else 0)
     fig.add_annotation(
-        x=x, xref="x", y=0.98 - 0.075 * fila, yref="paper", text=texto, showarrow=False,
-        xanchor=anclaje, yanchor="top", font=dict(size=11, color=color),
-        bgcolor="rgba(246, 249, 251, 0.90)", borderpad=2,
+        x=x, xref="x", y=0.98 - 0.08 * fila, yref="paper", text=texto, showarrow=False,
+        xanchor=anclaje, yanchor="top", xshift=desplazamiento_x,
+        font=dict(size=11, color=color),
+        bgcolor="rgba(246, 249, 251, 0.92)",
+        bordercolor="rgba(12, 45, 72, 0.12)",
+        borderwidth=1,
+        borderpad=3,
     )
 
 
@@ -932,8 +1375,14 @@ def construir_grafica_historica(
     inicio_prueba: pd.Timestamp,
     fin_prueba: pd.Timestamp,
 ) -> go.Figure:
-    """Construye la gráfica de series históricas con la partición 70/15/15."""
+    """Construye la gráfica de series históricas con la partición cronológica."""
     fig = go.Figure()
+    anio_val_ini = inicio_validacion.year
+    anio_val_fin = (inicio_prueba - pd.Timedelta(days=1)).year
+    anio_prueba_ini = inicio_prueba.year
+    anio_prueba_fin = fin_prueba.year
+    etiqueta_val = f"Validación ({anio_val_ini}–{anio_val_fin})"
+    etiqueta_prueba = f"Prueba ({anio_prueba_ini}–{anio_prueba_fin})"
 
     if estacion_sel == "Todas las estaciones":
         for est in ESTACIONES:
@@ -960,7 +1409,7 @@ def construir_grafica_historica(
             fig.add_trace(go.Scatter(
                 x=s_train.index,
                 y=s_train.to_numpy(),
-                name=f"Entrenamiento: {nombre}",
+                name="Entrenamiento",
                 mode="lines",
                 line=dict(color=col, width=2.0),
                 hovertemplate="%{y:.2f} m<extra></extra>",
@@ -977,7 +1426,7 @@ def construir_grafica_historica(
             fig.add_trace(go.Scatter(
                 x=s_validacion.index,
                 y=s_validacion.to_numpy(),
-                name=f"Validación: {nombre} (2017-2019)",
+                name=etiqueta_val,
                 mode="lines",
                 line=dict(color="#a16207", width=1.8, dash="dot"),
                 hovertemplate="%{y:.2f} m<extra></extra>",
@@ -990,7 +1439,7 @@ def construir_grafica_historica(
             fig.add_trace(go.Scatter(
                 x=s_prueba.index,
                 y=s_prueba.to_numpy(),
-                name=f"Prueba: {nombre} (2020-2025)",
+                name=etiqueta_prueba,
                 mode="lines",
                 line=dict(color="#64748b", width=1.8, dash="dot"),
                 hovertemplate="%{y:.2f} m<extra></extra>",
@@ -1002,13 +1451,13 @@ def construir_grafica_historica(
             fig.add_hline(
                 y=umbral,
                 line=dict(color="#dc2626", dash="dash", width=1.8),
-                annotation_text=f"Cota de alerta: {umbral:.1f} m",
+                annotation_text=f"Cota de alerta: {numero(umbral, 1)} m",
                 annotation_position="bottom left",
                 annotation_font=dict(color="#dc2626", size=11),
             )
         titulo = f"Serie Histórica Observada y Partición — {nombre}"
 
-    fig.add_vline(x=inicio_validacion, line=dict(color="#f59e0b", width=2, dash="dash"))
+    fig.add_vline(x=inicio_validacion, line=dict(color="#f59e0b", width=1.8, dash="dash"))
     fig.add_vrect(
         x0=inicio_validacion,
         x1=inicio_prueba,
@@ -1017,7 +1466,7 @@ def construir_grafica_historica(
         line_dash="dot",
         line_color="rgba(250, 204, 21, 0.4)",
     )
-    fig.add_vline(x=inicio_prueba, line=dict(color="#dc2626", width=2, dash="dash"))
+    fig.add_vline(x=inicio_prueba, line=dict(color="#dc2626", width=1.8, dash="dash"))
     fig.add_vrect(
         x0=inicio_prueba,
         x1=fin_prueba,
@@ -1027,10 +1476,10 @@ def construir_grafica_historica(
         line_color="rgba(239, 68, 68, 0.4)",
     )
     # Las franjas son estrechas: las etiquetas van en filas distintas y alineadas a su borde derecho
-    etiquetar(fig, inicio_prueba, "Validación (2017-2019)", "#a16207", fila=0, anclaje="right")
-    etiquetar(fig, fin_prueba, "Prueba (2020-2025)", "#dc2626", fila=1, anclaje="right")
+    etiquetar(fig, inicio_prueba, etiqueta_val, "#a16207", fila=0, anclaje="right")
+    etiquetar(fig, fin_prueba, etiqueta_prueba, "#dc2626", fila=1, anclaje="right")
 
-    estilo_grafica(fig, titulo, "Nivel (m)", altura=520)
+    estilo_grafica(fig, titulo, "Nivel (m)", altura=510)
     selector_rango = dict(
         buttons=[
             dict(count=1, label="1A", step="year", stepmode="backward"),
@@ -1042,12 +1491,20 @@ def construir_grafica_historica(
         xanchor="right",
         y=1.02,
         yanchor="bottom",
-        bgcolor="#dbe5ee",
-        activecolor=COLOR_FONDO_GRAFICA,
-        borderwidth=0,
-        font=dict(family=FUENTE_GRAFICA, size=11, color=COLOR_EJE),
+        bgcolor="#e6edf3",
+        activecolor="#cfe8ef",
+        bordercolor="#c9d6e2",
+        borderwidth=1,
+        font=dict(family=FUENTE_GRAFICA, size=11, color=COLOR_TEXTO_GRAFICA),
     )
-    fig.update_layout(xaxis=dict(rangeslider=dict(visible=True, thickness=0.06), rangeselector=selector_rango))
+    fig.update_layout(
+        margin=dict(l=12, r=16, t=76, b=18),
+        legend=dict(x=0.0, xanchor="left", y=1.02, yanchor="bottom"),
+        xaxis=dict(
+            rangeslider=dict(visible=True, thickness=0.07, bgcolor="#edf3f8", bordercolor="#c9d6e2", borderwidth=1),
+            rangeselector=selector_rango,
+        ),
+    )
     return fig
 
 
@@ -1062,32 +1519,36 @@ def construir_grafica_evento(
 ) -> go.Figure:
     """Construye la visualización interactiva del evento puntual con historia, punto de corte y predicción multimodelo."""
     fig = go.Figure()
+    valores_y: list[float] = []
 
     # 1. Historia previa observada
     hist_obs = historia[historia["Observado"]].sort_values("Fecha")
     if not hist_obs.empty:
+        valores_y.extend(hist_obs["Nivel"].dropna().astype(float).tolist())
+        modo_hist = "lines+markers" if len(hist_obs) <= 40 else "lines"
         fig.add_trace(go.Scatter(
             x=hist_obs["Fecha"],
             y=hist_obs["Nivel"],
             name="Historia observada",
-            mode="lines+markers",
-            line=dict(color="#64748b", width=2),
+            mode=modo_hist,
+            line=dict(color="#64748b", width=2.0),
             marker=dict(size=4),
             hovertemplate="%{y:.2f} m<extra></extra>",
             hoverlabel=dict(namelength=-1),
         ))
 
-    # 2. Ground Truth futuro observado
+    # 2. Nivel real observado en el periodo pronosticado
     gt_obs = ground_truth[ground_truth["Observado"]].sort_values("Fecha")
     if not gt_obs.empty:
+        valores_y.extend(gt_obs["Real"].dropna().astype(float).tolist())
         fig.add_trace(go.Scatter(
             x=gt_obs["Fecha"],
             y=gt_obs["Real"],
-            name="MEDICIONES REALES (Ground Truth)",
+            name="Observado real",
             mode="lines+markers",
-            line=dict(color=COLOR_TEXTO_GRAFICA, width=4.5, dash="dashdot"),
-            marker=dict(size=9, symbol="diamond", color=COLOR_TEXTO_GRAFICA, line=dict(color=COLOR_FONDO_GRAFICA, width=2)),
-            hovertemplate="<b>MEDICIÓN REAL</b><br>%{y:.2f} m<extra></extra>",
+            line=dict(color=COLOR_TEXTO_GRAFICA, width=3.4, dash="dashdot"),
+            marker=dict(size=7, symbol="diamond", color=COLOR_TEXTO_GRAFICA, line=dict(color=COLOR_FONDO_GRAFICA, width=1.5)),
+            hovertemplate="<b>%{y:.2f} m</b><extra></extra>",
             hoverlabel=dict(namelength=-1),
         ))
 
@@ -1110,149 +1571,387 @@ def construir_grafica_evento(
         if sub_pred.empty:
             continue
 
+        valores_y.extend(sub_pred["Prediccion"].dropna().astype(float).tolist())
         color_mod = COLORES_MODELOS.get(mod, "#0284c7")
 
         if not es_multimodelo:
-            p1_6 = sub_pred[sub_pred["Horizonte"] <= 7]
-            p7_14 = sub_pred[sub_pred["Horizonte"] >= 8]
+            p1_7 = sub_pred[sub_pred["Horizonte"] <= 7]
+            p8_14 = sub_pred[sub_pred["Horizonte"] >= 8]
 
-            if not p1_6.empty:
+            if not p1_7.empty:
                 fig.add_trace(go.Scatter(
-                    x=p1_6["Fecha"],
-                    y=p1_6["Prediccion"],
-                    name=f"Pronóstico {mod} (días 1 a 7)",
+                    x=p1_7["Fecha"],
+                    y=p1_7["Prediccion"],
+                    name=f"{mod} (días 1–7)",
                     mode="lines+markers",
-                    line=dict(color=color_mod, width=2, dash="solid"),
-                    marker=dict(size=6),
+                    line=dict(color=color_mod, width=2.2, dash="solid"),
+                    marker=dict(size=5.5),
                     hovertemplate="%{y:.2f} m<extra></extra>",
                     hoverlabel=dict(namelength=-1),
                 ))
 
-            if not p7_14.empty:
-                x_destacada = pd.concat([p1_6.tail(1), p7_14]) if not p1_6.empty else p7_14
+            if not p8_14.empty:
+                x_destacada = pd.concat([p1_7.tail(1), p8_14]) if not p1_7.empty else p8_14
                 fig.add_trace(go.Scatter(
                     x=x_destacada["Fecha"],
                     y=x_destacada["Prediccion"],
-                    name=f"Pronóstico {mod} (días 8 a 14)",
+                    name=f"{mod} (días 8–14)",
                     mode="lines+markers",
-                    line=dict(color=color_mod, width=3.5, dash="solid"),
-                    marker=dict(size=8, symbol="diamond"),
+                    line=dict(color=color_mod, width=3.2, dash="solid"),
+                    marker=dict(size=7, symbol="diamond"),
                     hovertemplate="%{y:.2f} m<extra></extra>",
                     hoverlabel=dict(namelength=-1),
                 ))
         else:
+            ancho_linea = 2.8 if mod == "Ensamble" else 2.0
+            tam_marcador = 5.5 if mod == "Ensamble" else 4.5
             fig.add_trace(go.Scatter(
                 x=sub_pred["Fecha"],
                 y=sub_pred["Prediccion"],
                 name=f"{mod}",
                 mode="lines+markers",
-                line=dict(color=color_mod, width=2.5),
-                marker=dict(size=6),
+                line=dict(color=color_mod, width=ancho_linea),
+                marker=dict(size=tam_marcador),
                 hovertemplate="%{y:.2f} m<extra></extra>",
                 hoverlabel=dict(namelength=-1),
             ))
 
     # 4. Línea de origen t0
     t0_dt = pd.Timestamp(fecha_origen)
-    fig.add_vline(x=t0_dt, line=dict(color="#a16207", width=2, dash="dash"))
-    etiquetar(fig, t0_dt, "Inicio del pronóstico (t₀)", "#a16207", fila=0, anclaje="right")
-
-    # 5. Sombreado para región prioritaria h=7..14
-    t7 = t0_dt + pd.Timedelta(days=7)  # el tramo largo empieza tras el día 7
-    t14 = t0_dt + pd.Timedelta(days=14)
-    fig.add_vrect(
-        x0=t7,
-        x1=t14,
-        fillcolor="rgba(56, 189, 248, 0.08)",
-        line_width=1,
-        line_dash="dot",
-        line_color="rgba(56, 189, 248, 0.3)",
+    fig.add_vline(x=t0_dt, line=dict(color="#b45309", width=1.8, dash="dash"))
+    fig.add_annotation(
+        x=t0_dt,
+        xref="x",
+        y=0.98,
+        yref="paper",
+        text="Emisión t₀",
+        showarrow=False,
+        xanchor="right",
+        yanchor="top",
+        xshift=-5,
+        font=dict(size=11, color="#b45309"),
+        bgcolor="rgba(246, 249, 251, 0.92)",
+        borderpad=3,
     )
-    etiquetar(fig, t14, "Días 8 a 14 (largo plazo)", "#0e7490", fila=1, anclaje="right")
 
-    if nombre_est in UMBRALES_ALERTA:
-        umbral = UMBRALES_ALERTA[nombre_est]
-        fig.add_hline(
-            y=umbral,
-            line=dict(color="#dc2626", dash="dash", width=1.5),
-            annotation_text=f"Alerta: {umbral:.1f} m",
-            annotation_position="bottom right",
-            annotation_font=dict(color="#dc2626", size=11),
+    # 5. Sombreado para región prioritaria de largo plazo (días 8..max_horizonte) solo si aplica
+    max_horizonte = int(predicciones["Horizonte"].max()) if not predicciones.empty else 0
+    if max_horizonte >= 8:
+        t7 = t0_dt + pd.Timedelta(days=7)
+        t_fin = t0_dt + pd.Timedelta(days=max_horizonte)
+        fig.add_vrect(
+            x0=t7,
+            x1=t_fin,
+            fillcolor="rgba(14, 116, 144, 0.08)",
+            line_width=1,
+            line_dash="dot",
+            line_color="rgba(14, 116, 144, 0.30)",
+        )
+        etiqueta_largo = f"Días 8–{max_horizonte}" if max_horizonte > 8 else "Día 8"
+        fig.add_annotation(
+            x=t_fin,
+            xref="x",
+            y=0.89,
+            yref="paper",
+            text=etiqueta_largo,
+            showarrow=False,
+            xanchor="right",
+            yanchor="top",
+            xshift=-4,
+            font=dict(size=11, color="#0e7490"),
+            bgcolor="rgba(246, 249, 251, 0.92)",
+            borderpad=3,
         )
 
-    if not es_multimodelo:
-        titulo = f"Simulación Histórica: {modelos_lista[0]} en {NOMBRES_ESTACIONES.get(nombre_est, nombre_est)} (t₀ = {t0_dt.strftime('%d/%m/%Y')})"
-    else:
-        titulo = f"Comparativa Multimodelo ({len(modelos_lista)} modelos) en {NOMBRES_ESTACIONES.get(nombre_est, nombre_est)} (t₀ = {t0_dt.strftime('%d/%m/%Y')})"
+    # 6. Cota de alerta: solo se dibuja cuando los niveles están próximos para no aplastar el eje Y
+    mostrar_umbral = False
+    umbral_valor = UMBRALES_ALERTA.get(nombre_est)
+    if umbral_valor is not None and valores_y:
+        if max(valores_y) >= umbral_valor - 2.5:
+            mostrar_umbral = True
+            fig.add_hline(y=umbral_valor, line=dict(color="#dc2626", dash="dash", width=1.6))
+            fig.add_annotation(
+                x=0.01,
+                xref="paper",
+                y=umbral_valor,
+                yref="y",
+                text=f"Cota de alerta: {numero(umbral_valor, 1)} m",
+                showarrow=False,
+                xanchor="left",
+                yanchor="bottom",
+                yshift=4,
+                font=dict(size=11, color="#dc2626"),
+                bgcolor="rgba(246, 249, 251, 0.92)",
+                borderpad=3,
+            )
 
-    estilo_grafica(fig, titulo, "Nivel (m)", altura=500)
+    nombre_legible = NOMBRES_ESTACIONES.get(nombre_est, nombre_est)
+    if not es_multimodelo:
+        titulo = f"{nombre_legible} — {modelos_lista[0]} (t₀ = {t0_dt.strftime('%d/%m/%Y')})"
+    else:
+        titulo = f"{nombre_legible} — Comparativa de {len(modelos_lista)} modelos (t₀ = {t0_dt.strftime('%d/%m/%Y')})"
+
+    # Alto y margen inferior proporcionales a la cantidad de series para evitar solapes con el título y los ticks
+    num_trazas = len(fig.data)
+    filas_leyenda = max(1, (num_trazas + 6) // 7)
+    altura_grafica = 420 + 24 * filas_leyenda
+    margen_inferior = 50 + 24 * filas_leyenda
+
+    estilo_grafica(fig, titulo, "Nivel (m)", altura=altura_grafica)
+
+    rango_y_layout = {}
+    if valores_y:
+        y_min = min(valores_y)
+        y_max = max(max(valores_y), umbral_valor) if mostrar_umbral and umbral_valor is not None else max(valores_y)
+        amplitud = max(y_max - y_min, 0.4)
+        rango_y_layout = dict(range=[y_min - 0.10 * amplitud, y_max + 0.18 * amplitud])
+
+    fig.update_layout(
+        title=dict(text=titulo, x=0.01, y=0.97, yanchor="top", font=dict(size=14.5, color=COLOR_TEXTO_GRAFICA)),
+        legend=dict(
+            orientation="h",
+            x=0.0,
+            xanchor="left",
+            y=-0.18,
+            yanchor="top",
+            font=dict(size=11.5, color=COLOR_EJE),
+            itemwidth=30,
+            tracegroupgap=6,
+        ),
+        margin=dict(l=12, r=14, t=46, b=margen_inferior),
+        xaxis=dict(tickformat="%d/%m", hoverformat="%d/%m/%Y", automargin=True),
+        yaxis=dict(automargin=True, **rango_y_layout),
+    )
     return fig
 
 
-def construir_mapa_cuenca() -> go.Figure:
-    """Construye el mapa de la cuenca con el cauce y las estaciones de monitoreo."""
-    lats = [info["lat"] for info in ESTACIONES_GEO.values()]
-    lons = [info["lon"] for info in ESTACIONES_GEO.values()]
-    textos = [f"<b>{info['nombre']}</b><br>{info['tipo']}<br>{info['descripcion']}" for info in ESTACIONES_GEO.values()]
+def construir_mapa_cuenca(niveles: pd.DataFrame, observados: pd.DataFrame) -> go.Figure:
+    """Construye el mapa MapLibre de la cuenca del Orinoco con subcuencas, cauce y estaciones."""
+
+    def _hex_a_rgba(color_hex: str, alfa: float) -> str:
+        """Convierte un color hexadecimal (#rrggbb) a cadena rgba() con opacidad dada."""
+        limpio = color_hex.lstrip("#")
+        rojo = int(limpio[0:2], 16)
+        verde = int(limpio[2:4], 16)
+        azul = int(limpio[4:6], 16)
+        return f"rgba({rojo}, {verde}, {azul}, {alfa})"
+
+    def _texto_cambio_hover(cambio: float | None) -> str:
+        """Formatea el cambio en 7 días para el tooltip del mapa."""
+        if cambio is None:
+            return "Sin dato"
+        if abs(cambio) < 0.005:
+            return "Sin cambio"
+        if cambio > 0:
+            return f"▲ +{numero(cambio)} m"
+        return f"▼ -{numero(abs(cambio))} m"
 
     fig = go.Figure()
 
-    fig.add_trace(go.Scattergeo(
-        lon=lons,
-        lat=lats,
+    # 1. Cajas aproximadas de las subcuencas de lluvia (CHIRPS)
+    nombres_subcuencas = {
+        "Meta": "Meta",
+        "Guaviare": "Guaviare",
+        "Apure": "Apure",
+        "Ventuari": "Ventuari",
+        "Caroni": "Caroní",
+    }
+    posiciones_subcuencas = {
+        "Meta": (5.35, -71.0),
+        "Guaviare": (2.15, -71.5),
+        "Apure": (8.45, -69.5),
+        "Ventuari": (4.45, -66.0),
+        "Caroni": (6.05, -62.45),
+    }
+
+    for subcuenca, caja in CAJAS_SUBCUENCAS.items():
+        lat_min, lat_max, lon_min, lon_max = caja
+        color_sub = COLORES_SUBCUENCAS.get(subcuenca, "#0e7490")
+        nombre_sub = nombres_subcuencas.get(subcuenca, subcuenca)
+        hover_sub = (
+            f"<b>Subcuenca {nombre_sub}</b><br>"
+            "<span style='color:#5f7689'>Caja aproximada de lluvia (CHIRPS)</span><br>"
+            f"Latitud: {numero(lat_min, 1)}° a {numero(lat_max, 1)}° N<br>"
+            f"Longitud: {numero(abs(lon_max), 1)}° a {numero(abs(lon_min), 1)}° W"
+        )
+        fig.add_trace(go.Scattermap(
+            lat=[lat_min, lat_max, lat_max, lat_min, lat_min],
+            lon=[lon_min, lon_min, lon_max, lon_max, lon_min],
+            mode="lines",
+            fill="toself",
+            fillcolor=_hex_a_rgba(color_sub, 0.12),
+            line=dict(color=_hex_a_rgba(color_sub, 0.58), width=1.5),
+            name=f"Subcuenca {nombre_sub} (caja aproximada)",
+            hovertext=hover_sub,
+            hoverinfo="text",
+            showlegend=False,
+        ))
+
+        lat_etiq, lon_etiq = posiciones_subcuencas.get(
+            subcuenca,
+            ((lat_min + lat_max) / 2.0, (lon_min + lon_max) / 2.0),
+        )
+        fig.add_trace(go.Scattermap(
+            lat=[lat_etiq],
+            lon=[lon_etiq],
+            mode="text",
+            text=[nombre_sub.upper()],
+            textfont=dict(family=FUENTE_GRAFICA, size=11, color=color_sub, weight="bold"),
+            hovertext=[hover_sub],
+            hoverinfo="text",
+            showlegend=False,
+        ))
+
+    # 2. Conexión aguas abajo Ayacucho -> Caicara -> Ciudad Bolívar -> Palúa siguiendo el cauce
+    trazo_rio = [
+        (ESTACIONES_GEO["Ayacucho"]["lat"], ESTACIONES_GEO["Ayacucho"]["lon"]),
+        (6.18, -67.44),
+        (6.62, -67.14),
+        (7.08, -67.07),
+        (7.46, -66.58),
+        (ESTACIONES_GEO["Caicara"]["lat"], ESTACIONES_GEO["Caicara"]["lon"]),
+        (7.67, -65.65),
+        (7.76, -64.92),
+        (7.98, -64.32),
+        (ESTACIONES_GEO["Ciudad_Bolivar"]["lat"], ESTACIONES_GEO["Ciudad_Bolivar"]["lon"]),
+        (8.27, -63.06),
+        (ESTACIONES_GEO["Palua"]["lat"], ESTACIONES_GEO["Palua"]["lon"]),
+    ]
+    lats_rio = [punto[0] for punto in trazo_rio]
+    lons_rio = [punto[1] for punto in trazo_rio]
+
+    fig.add_trace(go.Scattermap(
+        lat=lats_rio,
+        lon=lons_rio,
         mode="lines",
-        line=dict(width=3.5, color="#0284c7"),
-        name="Cauce Principal del Río Orinoco",
-        hoverinfo="none",
+        line=dict(width=9, color="rgba(14, 116, 144, 0.18)"),
+        hoverinfo="skip",
+        showlegend=False,
     ))
-
-    colores_marcadores = ["#7c3aed", "#0284c7", "#f59e0b", "#16a34a"]
-    simbolos = ["circle", "circle", "diamond", "diamond"]
-    tamanos = [14, 14, 18, 18]
-
-    fig.add_trace(go.Scattergeo(
-        lon=lons,
-        lat=lats,
-        mode="markers+text",
-        text=[info["nombre"] for info in ESTACIONES_GEO.values()],
-        textposition="top right",
-        textfont=dict(family=FUENTE_GRAFICA, size=12, color=COLOR_TEXTO_GRAFICA),
-        hovertext=textos,
+    fig.add_trace(go.Scattermap(
+        lat=lats_rio,
+        lon=lons_rio,
+        mode="lines",
+        line=dict(width=3.5, color="rgba(14, 116, 144, 0.78)"),
+        name="Corredor fluvial aguas abajo",
+        hovertext="<b>Cauce principal del Orinoco</b><br>Flujo aguas abajo: Puerto Ayacucho → Caicara → Ciudad Bolívar → Palúa",
         hoverinfo="text",
-        marker=dict(
-            size=tamanos,
-            color=colores_marcadores,
-            symbol=simbolos,
-            line=dict(width=2, color=COLOR_FONDO_GRAFICA),
-        ),
-        name="Estaciones de Monitoreo",
+        showlegend=False,
     ))
+
+    # Anotaciones de tiempos de viaje aguas abajo según ESTACIONES_GEO
+    anotaciones_viaje = [
+        (
+            6.38,
+            -66.55,
+            f"{ESTACIONES_GEO['Ayacucho']['viaje_siguiente']} ↗",
+            f"<b>Tiempo de viaje aproximado</b><br>Puerto Ayacucho → Caicara del Orinoco: {ESTACIONES_GEO['Ayacucho']['viaje_siguiente']}",
+        ),
+        (
+            8.42,
+            -65.00,
+            f"→ {ESTACIONES_GEO['Caicara']['viaje_siguiente']}",
+            f"<b>Tiempo de viaje aproximado</b><br>Caicara del Orinoco → Ciudad Bolívar: {ESTACIONES_GEO['Caicara']['viaje_siguiente']}",
+        ),
+    ]
+    for lat_v, lon_v, texto_v, hover_v in anotaciones_viaje:
+        fig.add_trace(go.Scattermap(
+            lat=[lat_v],
+            lon=[lon_v],
+            mode="text",
+            text=[texto_v],
+            textfont=dict(family=FUENTE_GRAFICA, size=11, color="#0b5f75", weight="bold"),
+            hovertext=[hover_v],
+            hoverinfo="text",
+            showlegend=False,
+        ))
+
+    # 3. Capas de halo y borde claro de las estaciones
+    lats_objetivo = [info["lat"] for info in ESTACIONES_GEO.values() if info["es_objetivo"]]
+    lons_objetivo = [info["lon"] for info in ESTACIONES_GEO.values() if info["es_objetivo"]]
+    colores_objetivo = [
+        COLORES_ESTACIONES.get(clave, "#0e7490")
+        for clave, info in ESTACIONES_GEO.items()
+        if info["es_objetivo"]
+    ]
+    fig.add_trace(go.Scattermap(
+        lat=lats_objetivo,
+        lon=lons_objetivo,
+        mode="markers",
+        marker=dict(size=30, color=colores_objetivo, opacity=0.24, allowoverlap=True),
+        hoverinfo="skip",
+        showlegend=False,
+    ))
+
+    lats_todas = [info["lat"] for info in ESTACIONES_GEO.values()]
+    lons_todas = [info["lon"] for info in ESTACIONES_GEO.values()]
+    tamanos_borde = [23 if info["es_objetivo"] else 19 for info in ESTACIONES_GEO.values()]
+    fig.add_trace(go.Scattermap(
+        lat=lats_todas,
+        lon=lons_todas,
+        mode="markers",
+        marker=dict(size=tamanos_borde, color=COLOR_FONDO_GRAFICA, opacity=0.96, allowoverlap=True),
+        hoverinfo="skip",
+        showlegend=False,
+    ))
+
+    # 4. Marcadores principales y etiquetas sin solapamiento por estación
+    for clave, info in ESTACIONES_GEO.items():
+        resumen = calcular_resumen_estacion(niveles, observados, clave)
+        color_est = COLORES_ESTACIONES.get(clave, "#0e7490")
+        tamano = 17 if info["es_objetivo"] else 13
+
+        lineas_hover = [
+            f"<b>{info['nombre']}</b>",
+            f"<span style='color:#5f7689'>{info['tipo']}</span>",
+        ]
+        if resumen is not None:
+            fecha_txt = resumen["fecha"].strftime("%d/%m/%Y")
+            lineas_hover.append(f"Último nivel observado: <b>{numero(resumen['nivel'])} m</b> ({fecha_txt})")
+            lineas_hover.append(f"Cambio en 7 días: <b>{_texto_cambio_hover(resumen['cambio'])}</b>")
+        else:
+            lineas_hover.append("Último nivel observado: sin datos")
+
+        if clave in UMBRALES_ALERTA:
+            umbral = UMBRALES_ALERTA[clave]
+            if resumen is not None:
+                distancia = umbral - resumen["nivel"]
+                if distancia < 0:
+                    estado_umbral = f"{numero(-distancia)} m por encima"
+                else:
+                    estado_umbral = f"a {numero(distancia)} m"
+                lineas_hover.append(f"Umbral de alerta: <b>{numero(umbral)} m</b> ({estado_umbral})")
+            else:
+                lineas_hover.append(f"Umbral de alerta: <b>{numero(umbral)} m</b>")
+
+        lineas_hover.append(f"<span style='color:#3d5568'>{info['descripcion']}</span>")
+
+        fig.add_trace(go.Scattermap(
+            lat=[info["lat"]],
+            lon=[info["lon"]],
+            mode="markers+text",
+            marker=dict(size=tamano, color=color_est, opacity=1.0, allowoverlap=True),
+            text=[info["nombre_mapa"]],
+            textposition=info["posicion_etiqueta"],
+            textfont=dict(family=FUENTE_GRAFICA, size=12, color=COLOR_TEXTO_GRAFICA, weight="bold"),
+            hovertext=["<br>".join(lineas_hover)],
+            hoverinfo="text",
+            name=info["nombre"],
+            showlegend=False,
+        ))
 
     fig.update_layout(
-        template="plotly_white",
-        height=540,
-        margin=dict(l=0, r=0, t=28, b=0),
+        height=600,
+        margin=dict(l=0, r=0, t=0, b=0),
         font=dict(family=FUENTE_GRAFICA, size=12, color=COLOR_TEXTO_GRAFICA),
         hoverlabel=hoverlabel_base(),
         paper_bgcolor=COLOR_FONDO_GRAFICA,
-        geo=dict(
-            scope="south america",
-            center=dict(lat=7.0, lon=-65.0),
-            projection_scale=6.5,
-            showland=True,
-            landcolor="#dbe5ee",
-            showocean=True,
-            oceancolor="#cfe8ef",
-            showrivers=True,
-            rivercolor="#0e7490",
-            showlakes=True,
-            lakecolor="#cfe8ef",
-            showcountries=True,
-            countrycolor="#5f7689",
-            countrywidth=1,
-            subunitcolor=COLOR_EJE,
+        showlegend=False,
+        map=dict(
+            style="carto-voyager",
+            center=dict(lat=5.65, lon=-67.7),
+            zoom=4.5,
         ),
-        legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(size=12, color=COLOR_EJE)),
     )
     return fig
 
@@ -1266,10 +1965,13 @@ with st.sidebar:
     with st.container(border=True):
         st.markdown(titulo_seccion("Rango de entrenamiento"), unsafe_allow_html=True)
         rango_sel = st.radio(
-            "Datos con los que se entrenan los modelos",
+            "Serie de entrenamiento",
             list(RANGOS_ENTRENAMIENTO),
-            format_func=lambda r: r.capitalize() + ": " + RANGOS_ENTRENAMIENTO[r]["descripcion"],
-            help="El rango completo dio menor error en la prueba (2020-2025) que usar solo 2009-2025.",
+            format_func=lambda r: r.capitalize() + " · " + RANGOS_ENTRENAMIENTO[r]["descripcion"].split(" (")[0],
+            help=(
+                "El rango completo (1981-2025, saltando el hueco de Ayacucho 2007-2008) "
+                "dio menor error en prueba que usar solo 2009-2025."
+            ),
         )
 
         archivo_predicciones = CARPETA_BASE_SALIDA / rango_sel / "predictions.csv"
@@ -1326,7 +2028,10 @@ with st.sidebar:
 
     with st.container(border=True):
         st.markdown(titulo_seccion("Garantía metodológica"), unsafe_allow_html=True)
-        st.caption("Cero fuga de información (*No Data Leakage*): climatología y escaladores se ajustan solo con entrenamiento y la prueba se evalúa únicamente sobre días observados.")
+        st.caption(
+            "Cero fuga de información (*No Data Leakage*): climatología y escaladores se ajustan "
+            "solo en entrenamiento; la prueba se evalúa únicamente sobre días observados."
+        )
 
     if st.button("Actualizar Datos / Caché", width="stretch"):
         st.cache_data.clear()
@@ -1336,7 +2041,7 @@ predicciones_rango = obtener_predicciones(
     rango_sel, archivo_predicciones.stat().st_mtime if archivo_predicciones.exists() else 0.0,
 )
 
-# Cabecera compacta con chips de estado y KPIs de la situación actual en cada estación.
+# Cabecera compacta con chips de estado, resumen operativo derecho y KPIs de la situación actual.
 resumenes_estaciones = {}
 fechas_ultimo_dato = []
 for estacion_kpi in ESTACIONES:
@@ -1348,20 +2053,24 @@ fecha_ultimo_dato = max(fechas_ultimo_dato) if fechas_ultimo_dato else None
 
 chips_estado = []
 if fecha_ultimo_dato is not None:
-    chips_estado.append(chip_estado("Último dato observado", fecha_ultimo_dato.strftime("%d/%m/%Y")))
+    chips_estado.append(chip_estado("Último dato", fecha_ultimo_dato.strftime("%d/%m/%Y")))
 descripcion_corta = RANGOS_ENTRENAMIENTO[rango_sel]["descripcion"].split(" (")[0]
 chips_estado.append(chip_estado("Entrenamiento", rango_sel + " (" + descripcion_corta + ")"))
 if not predicciones_rango.empty:
     chips_estado.append(chip_estado("Modelos", str(predicciones_rango["Modelo"].nunique())))
-st.markdown(cabecera_dashboard(chips_estado), unsafe_allow_html=True)
+estado_cabecera_html = resumen_operativo_cabecera(
+    resumenes_estaciones.get("Ciudad_Bolivar"),
+    fecha_ultimo_dato,
+    predicciones_rango,
+)
+st.markdown(cabecera_dashboard(chips_estado, estado_cabecera_html), unsafe_allow_html=True)
 
 st.markdown(titulo_seccion("Ahora en el río", resalto=True), unsafe_allow_html=True)
-columnas_kpi = st.columns(len(ESTACIONES))
-for columna_kpi, estacion_kpi in zip(columnas_kpi, ESTACIONES):
-    columna_kpi.markdown(
-        html_kpi_estacion(estacion_kpi, resumenes_estaciones[estacion_kpi], fecha_ultimo_dato),
-        unsafe_allow_html=True,
-    )
+tarjetas_kpi_html = [
+    html_kpi_estacion(estacion_kpi, resumenes_estaciones[estacion_kpi], fecha_ultimo_dato)
+    for estacion_kpi in ESTACIONES
+]
+st.markdown('<div class="tarjetas-grid">' + "".join(tarjetas_kpi_html) + "</div>", unsafe_allow_html=True)
 
 pestana_historia, pestana_mapa, pestana_ranking, pestana_backtest = st.tabs([
     "Serie Histórica y Partición",
@@ -1371,11 +2080,24 @@ pestana_historia, pestana_mapa, pestana_ranking, pestana_backtest = st.tabs([
 ])
 
 with pestana_historia:
-    st.subheader("Registro Hidrológico Observado y Delimitación de Partición")
+    anio_val_ini = inicio_validacion_calc.year
+    anio_val_fin = (inicio_prueba_calc - pd.Timedelta(days=1)).year
+    anio_prueba_ini = inicio_prueba_calc.year
+    anio_prueba_fin = fin_prueba_calc.year
+    etiqueta_val_hist = f"Validación ({anio_val_ini}–{anio_val_fin})"
+    etiqueta_prueba_hist = f"Prueba ({anio_prueba_ini}–{anio_prueba_fin})"
+
     st.markdown(
-        "Esta vista presenta los niveles observados en la cuenca del Río Orinoco. "
-        "La partición temporal delimita los datos que los modelos conocen durante el entrenamiento y "
-        "reserva 2017-2019 para validación y 2020-2025 como conjunto de prueba."
+        '<div class="bloque-encabezado">'
+        "<h3>Registro Hidrológico Observado y Partición Temporal</h3>"
+        f'<span class="bloque-nota">Entrenamiento {inicio_train.year}–{fin_train.year} · '
+        f"{etiqueta_val_hist} · {etiqueta_prueba_hist}</span>"
+        "</div>"
+        '<p class="bloque-subtitulo">'
+        "Niveles diarios observados en la red hidrométrica del Orinoco. "
+        "La prueba permanece aislada del entrenamiento y de la selección de modelos."
+        "</p>",
+        unsafe_allow_html=True,
     )
 
     fig_hist = construir_grafica_historica(
@@ -1388,51 +2110,87 @@ with pestana_historia:
     )
     st.plotly_chart(fig_hist, width="stretch", config=CONFIG_PLOTLY)
 
-    st.markdown("#### Resumen Estadístico del Período de Entrenamiento")
+    st.markdown(
+        '<div class="bloque-encabezado">'
+        f"<h4>Resumen Estadístico del Período de Entrenamiento ({inicio_train.year}–{fin_train.year})</h4>"
+        '<span class="bloque-nota">Pronósticos por modelo disponibles en la pestaña Pronóstico por día</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    tarjetas_resumen = []
     if seleccion_estacion == "Todas las estaciones":
-        cols = st.columns(len(ESTACIONES))
-        for idx, est in enumerate(ESTACIONES):
+        for est in ESTACIONES:
             s_train = niveles_datos.loc[niveles_datos.index < inicio_validacion_calc, est]
             s_train_obs = s_train[observados_datos.loc[niveles_datos.index < inicio_validacion_calc, est]]
             pct_obs = (len(s_train_obs) / len(s_train) * 100) if len(s_train) > 0 else 0
             detalle_est = (
-                linea_detalle(f"Media de entrenamiento (máx. {numero(s_train_obs.max())} m)")
-                + linea_detalle(f"Cobertura observada: {numero(pct_obs, 1)} %")
+                linea_detalle(f"Rango: {numero(s_train_obs.min())} – {numero(s_train_obs.max())} m")
+                + linea_detalle(f"Cobertura observada: {numero(pct_obs, 1)} %", "linea-tenue")
             )
-            with cols[idx]:
-                st.markdown(
-                    tarjeta_metrica(
-                        f"{numero(s_train_obs.mean())} m",
-                        NOMBRES_ESTACIONES.get(est, est),
-                        COLORES_ESTACIONES.get(est),
-                        detalle_est,
-                    ),
-                    unsafe_allow_html=True,
+            tarjetas_resumen.append(
+                tarjeta_metrica(
+                    f"{numero(s_train_obs.mean())} m",
+                    NOMBRES_ESTACIONES.get(est, est),
+                    COLORES_ESTACIONES.get(est),
+                    detalle_est,
                 )
+            )
     else:
         s_train = niveles_datos.loc[niveles_datos.index < inicio_validacion_calc, seleccion_estacion]
         s_train_obs = s_train[observados_datos.loc[niveles_datos.index < inicio_validacion_calc, seleccion_estacion]]
         pct_obs = (len(s_train_obs) / len(s_train) * 100) if len(s_train) > 0 else 0
-        c1, c2, c3, c4 = st.columns(4)
         color_est = COLORES_ESTACIONES.get(seleccion_estacion)
-        c1.markdown(tarjeta_metrica(f"{numero(s_train_obs.mean())} m", "Nivel Medio (Train)", color_est), unsafe_allow_html=True)
-        c2.markdown(tarjeta_metrica(f"{numero(s_train_obs.max())} m", "Nivel Máximo (Train)", color_est), unsafe_allow_html=True)
-        c3.markdown(tarjeta_metrica(f"{numero(s_train_obs.min())} m", "Nivel Mínimo (Train)", color_est), unsafe_allow_html=True)
-        c4.markdown(tarjeta_metrica(f"{numero(pct_obs, 1)} %", "Días Observados Reales", color_est), unsafe_allow_html=True)
+        fecha_max = s_train_obs.idxmax().strftime("%d/%m/%Y") if not s_train_obs.empty else "—"
+        fecha_min = s_train_obs.idxmin().strftime("%d/%m/%Y") if not s_train_obs.empty else "—"
+        tarjetas_resumen = [
+            tarjeta_metrica(
+                f"{numero(s_train_obs.mean())} m",
+                "Nivel Medio (Entrenamiento)",
+                color_est,
+                linea_detalle(f"Período {inicio_train.year}–{fin_train.year}", "linea-tenue"),
+            ),
+            tarjeta_metrica(
+                f"{numero(s_train_obs.max())} m",
+                "Nivel Máximo Observado",
+                color_est,
+                linea_detalle(f"Registrado el {fecha_max}", "linea-tenue"),
+            ),
+            tarjeta_metrica(
+                f"{numero(s_train_obs.min())} m",
+                "Nivel Mínimo Observado",
+                color_est,
+                linea_detalle(f"Registrado el {fecha_min}", "linea-tenue"),
+            ),
+            tarjeta_metrica(
+                f"{numero(pct_obs, 1)} %",
+                "Días Observados Reales",
+                color_est,
+                linea_detalle(f"{len(s_train_obs):,} de {len(s_train):,} días".replace(",", "."), "linea-tenue"),
+            ),
+        ]
+    st.markdown('<div class="tarjetas-grid">' + "".join(tarjetas_resumen) + "</div>", unsafe_allow_html=True)
 
-    st.caption(
-        "Los pronósticos de cada modelo están en la pestaña **Pronóstico por día**. "
-        "La prueba (2020-2025) no se usa para entrenar ni para elegir modelos."
-    )
-
-    st.markdown("#### Lluvia en las subcuencas del Orinoco (CHIRPS)")
-    st.markdown(
-        "Lluvia diaria promediada sobre cada subcuenca. Es una de las entradas de los modelos: la que cae en la cuenca "
-        "hoy llega al río días o semanas después. Las cajas de cada subcuenca son rectángulos aproximados."
-    )
     if RUTA_LLUVIA.exists():
         lluvia_datos = obtener_lluvia(RUTA_LLUVIA.stat().st_mtime).loc[niveles_datos.index.min():niveles_datos.index.max()]
-        tipo_lluvia = st.radio("Mostrar", ["Acumulada de 30 días", "Diaria"], horizontal=True, key="rd_tipo_lluvia")
+        col_lluvia_titulo, col_lluvia_ctrl = st.columns([2.6, 1.4], vertical_alignment="bottom")
+        with col_lluvia_titulo:
+            st.markdown(
+                '<div class="bloque-encabezado">'
+                "<h4>Lluvia en las Subcuencas del Orinoco (CHIRPS)</h4>"
+                "</div>"
+                '<p class="bloque-subtitulo">'
+                "Lluvia diaria promediada por subcuenca (cajas aproximadas); su aporte tarda días o semanas en reflejarse en el cauce."
+                "</p>",
+                unsafe_allow_html=True,
+            )
+        with col_lluvia_ctrl:
+            tipo_lluvia = st.radio(
+                "Tipo de serie de lluvia",
+                ["Acumulada de 30 días", "Diaria"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="rd_tipo_lluvia",
+            )
         if tipo_lluvia == "Diaria":
             lluvia_grafica, eje_lluvia = lluvia_datos, "mm por día"
         else:
@@ -1446,50 +2204,1078 @@ with pestana_historia:
             ))
         fig_lluvia.add_vrect(x0=inicio_validacion_calc, x1=inicio_prueba_calc, fillcolor="rgba(250, 204, 21, 0.08)", line_width=0)
         fig_lluvia.add_vrect(x0=inicio_prueba_calc, x1=fin_prueba_calc, fillcolor="rgba(239, 68, 68, 0.08)", line_width=0)
-        etiquetar(fig_lluvia, inicio_prueba_calc, "Validación (2017-2019)", "#a16207", fila=0, anclaje="right")
-        etiquetar(fig_lluvia, fin_prueba_calc, "Prueba (2020-2025)", "#dc2626", fila=1, anclaje="right")
+        etiquetar(fig_lluvia, inicio_prueba_calc, etiqueta_val_hist, "#a16207", fila=0, anclaje="right")
+        etiquetar(fig_lluvia, fin_prueba_calc, etiqueta_prueba_hist, "#dc2626", fila=1, anclaje="right")
         estilo_grafica(fig_lluvia, "Lluvia por subcuenca — " + tipo_lluvia.lower(), "Lluvia (" + eje_lluvia + ")", altura=420)
+        fig_lluvia.update_layout(margin=dict(l=12, r=16, t=74, b=16))
         st.plotly_chart(fig_lluvia, width="stretch", config=CONFIG_PLOTLY)
     else:
+        st.markdown(
+            '<div class="bloque-encabezado">'
+            "<h4>Lluvia en las Subcuencas del Orinoco (CHIRPS)</h4>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
         st.info("Todavía no se ha descargado la lluvia. Ejecuta `python descargar_lluvia_gee.py --proyecto ID_DEL_PROYECTO`.")
 
+ESTILO_CSS_MAPA = """
+<style>
+.maplibregl-map {
+    border-radius: 10px;
+}
+.mapa-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+    margin: 0 0 0.75rem 0;
+}
+.mapa-encabezado h3 {
+    margin: 0;
+    color: var(--c-texto);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+.mapa-encabezado-nota {
+    color: var(--c-texto-2);
+    font-size: 0.84rem;
+}
+.mapa-estaciones-lista {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    height: 600px;
+    box-sizing: border-box;
+}
+.mapa-estacion-card {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0.72rem 0.9rem;
+    border: 1px solid var(--c-borde);
+    border-left: 4px solid var(--est-color, var(--c-acento));
+    border-radius: var(--radio-md);
+    background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
+    box-sizing: border-box;
+    transition: transform var(--dur-rapida) var(--curva), box-shadow var(--dur-rapida) var(--curva);
+    animation: aparecer var(--dur-media) var(--curva) backwards;
+}
+.mapa-estacion-card:nth-child(2) {
+    animation-delay: 40ms;
+}
+.mapa-estacion-card:nth-child(3) {
+    animation-delay: 80ms;
+}
+.mapa-estacion-card:nth-child(4) {
+    animation-delay: 120ms;
+}
+.mapa-estacion-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--sombra-2);
+}
+.mapa-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.mapa-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.13rem 0.5rem;
+    border-radius: 9999px;
+    background: var(--c-acento-suave);
+    color: var(--c-acento-hover);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+.mapa-badge-objetivo {
+    background: color-mix(in srgb, var(--c-resalto) 18%, var(--c-superficie));
+    color: var(--c-resalto-texto);
+    border: 1px solid color-mix(in srgb, var(--c-resalto) 35%, var(--c-borde));
+}
+.mapa-coords {
+    color: var(--c-texto-3);
+    font-size: 0.7rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.mapa-card-medio {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0.2rem 0;
+}
+.mapa-estacion-nombre {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-width: 0;
+    color: var(--c-texto);
+    font-size: 0.94rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mapa-punto-estacion {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--est-color, var(--c-acento));
+    box-shadow: 0 0 0 2px var(--c-superficie), 0 0 0 3px color-mix(in srgb, var(--est-color, var(--c-acento)) 32%, transparent);
+}
+.mapa-estacion-nivel {
+    flex: none;
+    color: var(--c-texto);
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+.mapa-card-pie {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    min-width: 0;
+    padding-top: 0.35rem;
+    border-top: 1px solid color-mix(in srgb, var(--c-borde) 65%, transparent);
+    font-size: 0.75rem;
+    line-height: 1.25;
+}
+.mapa-pie-izquierda {
+    white-space: nowrap;
+}
+.mapa-pie-derecha {
+    color: var(--c-texto-2);
+    font-size: 0.72rem;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mapa-leyenda-franja {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 1.25rem;
+    margin-top: 0.75rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--c-borde);
+    border-radius: var(--radio-md);
+    background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
+}
+.mapa-leyenda-grupo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+}
+.mapa-leyenda-titulo {
+    color: var(--c-texto-2);
+    font-size: 0.71rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+.mapa-leyenda-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    color: var(--c-texto);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+.mapa-swatch-caja {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1.5px solid var(--swatch-color, var(--c-acento));
+    background: color-mix(in srgb, var(--swatch-color, var(--c-acento)) 18%, transparent);
+}
+.mapa-swatch-rio {
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(14, 116, 144, 0.82);
+}
+.mapa-leyenda-nota {
+    color: var(--c-texto-3);
+    font-size: 0.76rem;
+}
+@media (max-width: 900px) {
+    .mapa-estaciones-lista {
+        height: auto;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mapa-estacion-card:hover {
+        transform: none;
+    }
+}
+</style>
+"""
+
+
+def _html_cambio_mapa(cambio: float | None) -> str:
+    """Devuelve el fragmento HTML del cambio en 7 días para las tarjetas del mapa."""
+    if cambio is None:
+        return '<span class="delta-neutro">Sin dato en 7 días</span>'
+    if abs(cambio) < 0.005:
+        return '<span class="delta-neutro">Sin cambio en 7 días</span>'
+    if cambio > 0:
+        return f'<span class="delta-sube">▲ {numero(cambio)} m en 7 días</span>'
+    return f'<span class="delta-baja">▼ {numero(abs(cambio))} m en 7 días</span>'
+
+
+def _html_detalle_derecho_mapa(clave: str, info: dict[str, Any], resumen: dict[str, Any] | None) -> str:
+    """Devuelve el detalle contextual derecho de cada tarjeta: umbral de alerta o tramo aguas abajo."""
+    if clave in UMBRALES_ALERTA and resumen is not None:
+        distancia = UMBRALES_ALERTA[clave] - resumen["nivel"]
+        if distancia < 0:
+            return f'<span class="umbral-alerta">{numero(-distancia)} m sobre alerta</span>'
+        if distancia < 1.0:
+            return f'<span class="umbral-alerta">a {numero(distancia)} m de alerta</span>'
+        return f'<span class="umbral-ok">a {numero(distancia)} m de alerta</span>'
+    return info["detalle_corto"]
+
+
+def html_panel_estaciones_mapa(niveles: pd.DataFrame, observados: pd.DataFrame) -> str:
+    """Genera las 4 tarjetas compactas apiladas con la misma altura total que el mapa."""
+    tarjetas = []
+    for clave, info in ESTACIONES_GEO.items():
+        resumen = calcular_resumen_estacion(niveles, observados, clave)
+        color_est = COLORES_ESTACIONES.get(clave, "#0e7490")
+        clase_badge = "mapa-badge mapa-badge-objetivo" if info["es_objetivo"] else "mapa-badge"
+        nivel_txt = f"{numero(resumen['nivel'])} m" if resumen is not None else "—"
+        cambio_html = _html_cambio_mapa(resumen["cambio"]) if resumen is not None else '<span class="delta-neutro">Sin datos</span>'
+        detalle_der = _html_detalle_derecho_mapa(clave, info, resumen)
+        coords_txt = f"{numero(info['lat'])}° N · {numero(abs(info['lon']))}° W"
+
+        tarjetas.append(
+            f'<div class="mapa-estacion-card" style="--est-color: {color_est}">'
+            '<div class="mapa-card-top">'
+            f'<span class="{clase_badge}">{info["badge"]}</span>'
+            f'<span class="mapa-coords">{coords_txt}</span>'
+            "</div>"
+            '<div class="mapa-card-medio">'
+            f'<span class="mapa-estacion-nombre"><span class="mapa-punto-estacion"></span>{info["nombre"]}</span>'
+            f'<span class="mapa-estacion-nivel">{nivel_txt}</span>'
+            "</div>"
+            '<div class="mapa-card-pie">'
+            f'<span class="mapa-pie-izquierda">{cambio_html}</span>'
+            f'<span class="mapa-pie-derecha">{detalle_der}</span>'
+            "</div>"
+            "</div>"
+        )
+    return '<div class="mapa-estaciones-lista">' + "".join(tarjetas) + "</div>"
+
+
+def html_leyenda_subcuencas_mapa() -> str:
+    """Devuelve la franja inferior con la leyenda de cajas aproximadas de subcuencas y corredor fluvial."""
+    nombres_sub = {
+        "Meta": "Meta",
+        "Guaviare": "Guaviare",
+        "Apure": "Apure",
+        "Ventuari": "Ventuari",
+        "Caroni": "Caroní",
+    }
+    items = []
+    for subcuenca in CAJAS_SUBCUENCAS:
+        color_sub = COLORES_SUBCUENCAS.get(subcuenca, "#0e7490")
+        nombre_sub = nombres_sub.get(subcuenca, subcuenca)
+        items.append(
+            '<span class="mapa-leyenda-item">'
+            f'<span class="mapa-swatch-caja" style="--swatch-color: {color_sub}"></span>'
+            f"{nombre_sub}"
+            "</span>"
+        )
+    return (
+        '<div class="mapa-leyenda-franja">'
+        '<div class="mapa-leyenda-grupo">'
+        '<span class="mapa-leyenda-titulo">Subcuencas de lluvia</span>'
+        + "".join(items)
+        + '<span class="mapa-leyenda-item">'
+        '<span class="mapa-swatch-rio"></span>'
+        "Flujo aguas abajo"
+        "</span>"
+        "</div>"
+        '<span class="mapa-leyenda-nota">Cajas rectangulares aproximadas de lluvia CHIRPS (no son límites hidrográficos exactos).</span>'
+        "</div>"
+    )
+
+
 with pestana_mapa:
-    st.subheader("Geolocalización de las Estaciones en la Cuenca del Río Orinoco")
-    fig_mapa = construir_mapa_cuenca()
-    st.plotly_chart(fig_mapa, width="stretch", config=CONFIG_PLOTLY)
+    st.markdown(ESTILO_CSS_MAPA, unsafe_allow_html=True)
+    st.markdown(
+        '<div class="mapa-encabezado">'
+        "<h3>Cuenca del Orinoco y Red Hidrométrica</h3>"
+        '<span class="mapa-encabezado-nota">Pasa el cursor sobre estaciones y subcuencas · Rueda del ratón para acercar</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
-    st.markdown("### Detalle de las Estaciones Hidrométricas")
-    c1, c2 = st.columns(2)
-    estaciones_lista = list(ESTACIONES_GEO.items())
+    col_mapa, col_estaciones = st.columns([1.85, 1.15], gap="medium")
+    with col_mapa:
+        fig_mapa = construir_mapa_cuenca(niveles_datos, observados_datos)
+        config_mapa = {**CONFIG_PLOTLY, "scrollZoom": True}
+        st.plotly_chart(fig_mapa, width="stretch", config=config_mapa)
+    with col_estaciones:
+        st.markdown(html_panel_estaciones_mapa(niveles_datos, observados_datos), unsafe_allow_html=True)
 
-    for idx, (clave, info) in enumerate(estaciones_lista):
-        columna = c1 if idx % 2 == 0 else c2
-        with columna:
-            columna.markdown(f"""
-            <div class="geo-card">
-                <span class="badge">{info['tipo']}</span>
-                <h4>{info['nombre']}</h4>
-                <p><b>Coordenadas:</b> Lat: {info['lat']:.4f}° N, Lon: {info['lon']:.4f}° W</p>
-                <p>{info['descripcion']}</p>
-            </div>
-            """, unsafe_allow_html=True)
+    st.markdown(html_leyenda_subcuencas_mapa(), unsafe_allow_html=True)
+
+
+ESTILO_CSS_PRONOSTICO = """
+<style>
+.pr-zona-ancla {
+    display: none;
+}
+
+/* Encabezado compacto de la pestaña */
+.pr-encabezado-tab {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0.1rem 0 0.75rem 0;
+}
+.pr-encabezado-tab h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--c-texto);
+}
+.pr-encabezado-tab p {
+    margin: 0.2rem 0 0 0;
+    font-size: 0.86rem;
+    color: var(--c-texto-2);
+    line-height: 1.35;
+}
+.pr-badge-rango {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.7rem;
+    border: 1px solid var(--c-borde);
+    border-radius: 9999px;
+    background: var(--c-superficie);
+    color: var(--c-texto-2);
+    font-size: 0.76rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.pr-badge-rango strong {
+    color: var(--c-texto);
+    font-weight: 600;
+}
+
+/* Panel tarjeta de controles de pronóstico */
+.st-key-pr_panel_controles {
+    background: var(--c-superficie);
+    border: 1px solid var(--c-borde) !important;
+    border-radius: var(--radio-lg) !important;
+    box-shadow: var(--sombra-1);
+    padding: 0.95rem 1.15rem 1rem 1.15rem !important;
+    margin-bottom: 0.65rem;
+}
+.pr-controles-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.pr-controles-titulo .seccion-titulo {
+    margin: 0;
+}
+.pr-contador-modelos {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.52rem;
+    border-radius: 9999px;
+    background: var(--c-acento-suave);
+    color: var(--c-acento-hover);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+/* Botones Todos / Top / Desmarcar alineados a la derecha con el mismo alto */
+.st-key-pr_acciones_modelos [data-testid="stHorizontalBlock"] {
+    gap: 0.4rem;
+    align-items: center;
+}
+.st-key-pr_acciones_modelos .stButton > button {
+    height: 2.05rem;
+    min-height: 2.05rem;
+    padding: 0 0.6rem;
+    border-radius: var(--radio-sm);
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+}
+.st-key-pr_acciones_modelos .stButton > button p {
+    font-size: 0.8rem;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* 4 grupos de pills con altura pareja y sin huecos desiguales */
+.st-key-pr_fila_grupos > [data-testid="stHorizontalBlock"],
+.st-key-pr_fila_grupos [data-testid="stHorizontalBlock"] {
+    align-items: stretch !important;
+}
+.st-key-pr_fila_grupos [data-testid="stColumn"] {
+    display: flex;
+    flex-direction: column;
+}
+.st-key-pr_fila_grupos [data-testid="stColumn"] > div,
+.st-key-pr_fila_grupos [data-testid="stColumn"] [data-testid="stVerticalBlock"],
+.st-key-pr_fila_grupos [data-testid="stColumn"] [data-testid="stElementContainer"],
+.st-key-pr_fila_grupos [data-testid="stColumn"] [data-testid="stLayoutWrapper"] {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+.st-key-pr_grupo_0,
+.st-key-pr_grupo_1,
+.st-key-pr_grupo_2,
+.st-key-pr_grupo_3 {
+    flex: 1 1 auto;
+    height: 100%;
+    padding: 0.52rem 0.65rem 0.48rem 0.65rem;
+    border: 1px solid var(--c-borde);
+    border-radius: var(--radio-sm);
+    background: var(--c-fondo);
+}
+.st-key-pr_fila_grupos [data-testid="stWidgetLabel"] {
+    margin-bottom: 0.3rem;
+}
+.st-key-pr_fila_grupos [data-testid="stWidgetLabel"] p {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--c-texto-2);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+.st-key-pr_fila_grupos [data-testid="stButtonGroup"] > div {
+    gap: 0.3rem;
+}
+.st-key-pr_fila_grupos [data-testid="stButtonGroup"] button {
+    padding: 0.16rem 0.52rem;
+    min-height: 1.78rem;
+    font-size: 0.77rem;
+    border-radius: 7px;
+}
+.st-key-pr_fila_grupos [data-testid="stButtonGroup"] button p {
+    font-size: 0.77rem;
+    line-height: 1.2;
+}
+
+.pr-separador {
+    margin: 0.5rem 0 0.45rem 0;
+    border: none;
+    border-top: 1px solid var(--c-borde);
+}
+
+/* Fila inferior de 4 controles dentro del panel tarjeta */
+.st-key-pr_fila_controles [data-testid="stWidgetLabel"] p {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--c-texto-2);
+}
+.st-key-pr_fila_controles [data-testid="stSlider"] {
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+}
+.st-key-pr_fila_controles [data-testid="stSlider"] [data-baseweb="slider"] {
+    margin-top: 0.45rem;
+}
+.st-key-pr_fila_controles [data-baseweb="select"] > div,
+.st-key-pr_fila_controles [data-baseweb="input"] {
+    background-color: #ffffff;
+}
+
+/* Cabecera de resultados con título corto y chips de modelos con wrap */
+.pr-resultados-cabecera {
+    margin: 0.35rem 0 0.45rem 0;
+}
+.pr-resultados-cabecera h3 {
+    margin: 0 0 0.4rem 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--c-texto);
+}
+.pr-chips-modelos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+.pr-chip-modelo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.16rem 0.58rem;
+    border: 1px solid var(--c-borde);
+    border-radius: 9999px;
+    background: var(--c-superficie);
+    color: var(--c-texto);
+    font-size: 0.76rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+.pr-chip-punto {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+}
+
+/* Cabecera de cada estación */
+.pr-estacion-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.85rem;
+    margin: 0.3rem 0 0.55rem 0;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--c-borde);
+}
+.pr-estacion-titulo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.pr-estacion-barra {
+    width: 4px;
+    height: 1.15rem;
+    border-radius: 9999px;
+    flex: none;
+}
+.pr-estacion-titulo h4 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--c-texto);
+}
+.pr-estacion-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+.pr-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.14rem 0.55rem;
+    border: 1px solid var(--c-borde);
+    border-radius: 9999px;
+    background: var(--c-superficie);
+    color: var(--c-texto-2);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+.pr-meta-pill strong {
+    color: var(--c-texto);
+    font-weight: 600;
+}
+.pr-meta-pill-alerta {
+    border-color: color-mix(in srgb, var(--c-alerta) 30%, var(--c-borde));
+    background: color-mix(in srgb, var(--c-alerta) 8%, var(--c-superficie));
+    color: var(--c-alerta);
+}
+
+/* Cabecera de tabla comparativa diaria */
+.pr-tabla-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.55rem 0 0.3rem 0;
+}
+.pr-tabla-titulo {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--c-texto);
+}
+.pr-leyenda-largo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    font-size: 0.75rem;
+    color: var(--c-texto-2);
+}
+.pr-leyenda-muestra {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(14, 116, 144, 0.35);
+    background: rgba(14, 116, 144, 0.14);
+}
+
+/* Boletín automático dentro de aviso_destacado */
+.pr-boletin-etiqueta {
+    display: inline-block;
+    margin-left: 0.45rem;
+    padding: 0.08rem 0.5rem;
+    border-radius: 9999px;
+    background: var(--c-superficie-2);
+    color: var(--c-texto-2);
+    font-size: 0.72rem;
+    font-weight: 600;
+    vertical-align: middle;
+}
+.pr-boletin-linea {
+    margin: 0.25rem 0 0 0;
+    line-height: 1.45;
+}
+.pr-boletin-alerta {
+    margin: 0.35rem 0 0 0;
+    color: var(--c-alerta);
+    font-weight: 600;
+}
+.pr-boletin-nota {
+    margin: 0.4rem 0 0 0;
+    color: var(--c-texto-3);
+    font-size: 0.77rem;
+}
+
+/* Ajustes escopados únicamente al panel de esta pestaña */
+[role="tabpanel"]:has(.pr-zona-ancla) .aviso {
+    margin: 0.15rem 0 0.6rem 0;
+}
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stHorizontalBlock"]:has(.tarjeta) {
+    align-items: stretch !important;
+}
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) {
+    display: flex;
+    flex-direction: column;
+}
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) > div,
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stVerticalBlock"],
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stElementContainer"],
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stLayoutWrapper"],
+[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stMarkdownContainer"],
+[role="tabpanel"]:has(.pr-zona-ancla) .tarjeta {
+    flex: 1 1 auto;
+    height: 100%;
+}
+
+/* Sub-pestañas secundarias para "Todas las estaciones" (control segmentado claro) */
+[role="tabpanel"]:has(.pr-zona-ancla) [role="tablist"] {
+    background: var(--c-superficie-2);
+    border: 1px solid var(--c-borde);
+    padding: 3px;
+    border-radius: var(--radio-md);
+    margin: 0.15rem 0 0.25rem 0;
+}
+[role="tabpanel"]:has(.pr-zona-ancla) [role="tablist"] [data-testid="stTab"] {
+    color: var(--c-texto-2);
+    padding: 0.35rem 0.95rem;
+}
+[role="tabpanel"]:has(.pr-zona-ancla) [role="tablist"] [data-testid="stTab"]:hover {
+    color: var(--c-texto);
+    background: rgba(12, 45, 72, 0.05);
+}
+[role="tabpanel"]:has(.pr-zona-ancla) [role="tablist"] [data-testid="stTab"][aria-selected="true"] {
+    background: var(--c-superficie);
+    color: var(--c-texto);
+    box-shadow: var(--sombra-1);
+}
+</style>
+"""
+
+
+def _formatear_decimal_pronostico(valor: Any, decimales: int = 3) -> str:
+    """Formatea un número con coma decimal para tablas y tarjetas de pronóstico; devuelve '—' si falta."""
+    if pd.isna(valor):
+        return "—"
+    return numero(float(valor), decimales)
+
+
+def _formatear_metros_pronostico(valor: Any, decimales: int = 3) -> str:
+    """Formatea una métrica en metros con coma decimal; devuelve '—' si falta."""
+    if pd.isna(valor):
+        return "—"
+    return f"{numero(float(valor), decimales)} m"
+
+
+def _markdown_basico_a_html(texto: str) -> str:
+    """Convierte negritas (**...**) y cursivas (_..._) simples del boletín a HTML seguro."""
+    seguro = texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    partes_negrita = seguro.split("**")
+    resultado_negrita = []
+    for idx, trozo in enumerate(partes_negrita):
+        if idx % 2 == 1 and idx < len(partes_negrita) - 1:
+            resultado_negrita.append(f"<strong>{trozo}</strong>")
+        else:
+            resultado_negrita.append(trozo)
+    texto_html = "".join(resultado_negrita)
+    if texto_html.startswith("_") and texto_html.endswith("_") and len(texto_html) > 2:
+        texto_html = f"<em>{texto_html[1:-1]}</em>"
+    return texto_html
+
+
+def html_cabecera_resultados(fecha_origen: pd.Timestamp, modelos: list[str]) -> str:
+    """Devuelve el título corto de resultados y la lista de modelos como chips con color."""
+    chips = []
+    for modelo in modelos:
+        color = COLORES_MODELOS.get(modelo, "#0e7490")
+        chips.append(
+            '<span class="pr-chip-modelo">'
+            f'<span class="pr-chip-punto" style="background: {color}"></span>'
+            f"{modelo}"
+            "</span>"
+        )
+    return (
+        '<div class="pr-resultados-cabecera">'
+        f"<h3>Resultados desde {fecha_origen.strftime('%d/%m/%Y')}</h3>"
+        f'<div class="pr-chips-modelos">{"".join(chips)}</div>'
+        "</div>"
+    )
+
+
+def html_cabecera_estacion(
+    est_sim: str,
+    nombre_legible: str,
+    sub_hist: pd.DataFrame,
+    sub_mets: pd.DataFrame,
+) -> str:
+    """Encabezado claro para una estación con nivel en t₀, cota de alerta y estado de evaluación."""
+    color_est = COLORES_ESTACIONES.get(est_sim, "#0e7490")
+    pills = []
+
+    hist_obs = sub_hist[sub_hist["Observado"]].sort_values("Fecha")
+    if not hist_obs.empty:
+        nivel_t0 = float(hist_obs["Nivel"].iloc[-1])
+        pills.append(f'<span class="pr-meta-pill">Nivel en t₀: <strong>{numero(nivel_t0, 2)} m</strong></span>')
+
+    if est_sim in UMBRALES_ALERTA:
+        umbral = UMBRALES_ALERTA[est_sim]
+        pills.append(
+            f'<span class="pr-meta-pill pr-meta-pill-alerta">Cota de alerta: {numero(umbral, 1)} m</span>'
+        )
+
+    if sub_mets["MAE"].isna().all():
+        pills.append('<span class="pr-meta-pill">Modo operativo</span>')
+    else:
+        dias_eval = int(sub_mets["dias_evaluados"].max()) if "dias_evaluados" in sub_mets.columns else 0
+        etiqueta_dias = "1 día evaluado" if dias_eval == 1 else f"{dias_eval} días evaluados"
+        pills.append(f'<span class="pr-meta-pill">{etiqueta_dias}</span>')
+
+    return (
+        '<div class="pr-estacion-cabecera">'
+        '<div class="pr-estacion-titulo">'
+        f'<span class="pr-estacion-barra" style="background: {color_est}"></span>'
+        f"<h4>{nombre_legible}</h4>"
+        "</div>"
+        f'<div class="pr-estacion-meta">{"".join(pills)}</div>'
+        "</div>"
+    )
+
+
+def html_boletin_evento(texto_boletin: str, modelo: str, color: str) -> str:
+    """Presenta el boletín automático como tarjeta destacada coherente con el sistema de diseño."""
+    lineas_crudas = [linea.strip() for linea in texto_boletin.split("  \n") if linea.strip()]
+    hay_alerta = any("**Alerta:**" in linea for linea in lineas_crudas)
+    color_tarjeta = "#dc2626" if hay_alerta else color
+
+    bloques_html = []
+    for idx, linea in enumerate(lineas_crudas):
+        linea_html = _markdown_basico_a_html(linea)
+        if "**Alerta:**" in linea:
+            bloques_html.append(f'<p class="pr-boletin-alerta">{linea_html}</p>')
+        elif linea.startswith("_") and linea.endswith("_"):
+            bloques_html.append(f'<p class="pr-boletin-nota">{linea_html}</p>')
+        elif idx == 0:
+            bloques_html.append(f'<p class="pr-boletin-linea">{linea_html}</p>')
+        else:
+            bloques_html.append(f'<p class="pr-boletin-linea">{linea_html}</p>')
+
+    titulo_html = f'Boletín automático<span class="pr-boletin-etiqueta">Modelo {modelo}</span>'
+    return aviso_destacado(titulo_html, "".join(bloques_html), color_tarjeta)
+
+
+def renderizar_estacion_evento(
+    est_sim: str,
+    sub_preds: pd.DataFrame,
+    sub_hist: pd.DataFrame,
+    sub_gt: pd.DataFrame,
+    sub_mets: pd.DataFrame,
+    t0_timestamp: pd.Timestamp,
+    info_temp: dict,
+    rango_sel: str,
+) -> None:
+    """Renderiza métricas, ranking, gráfica, boletín y tabla diaria de una estación."""
+    nombre_legible = NOMBRES_ESTACIONES.get(est_sim, est_sim)
+    modelos_en_est = list(sub_preds["Modelo"].unique())
+
+    st.markdown(
+        html_cabecera_estacion(est_sim, nombre_legible, sub_hist, sub_mets),
+        unsafe_allow_html=True,
+    )
+
+    if sub_mets["MAE"].isna().all():
+        st.markdown(
+            aviso_destacado(
+                "Pronóstico operativo (sin nivel observado todavía)",
+                "Aún no existen mediciones reales en las fechas pronosticadas, por lo que no se puede calcular "
+                "el error. Elige una fecha de emisión anterior para auditar el desempeño de los modelos.",
+                "#0e7490",
+            ),
+            unsafe_allow_html=True,
+        )
+    elif len(modelos_en_est) == 1:
+        sub_met = sub_mets.iloc[0]
+        modelo_nombre = str(sub_met["Modelo"])
+        color_modelo = COLORES_MODELOS.get(modelo_nombre, "#0284c7")
+        st.markdown(
+            aviso_destacado(
+                f"Modelo evaluado: <span class='acento-texto'>{modelo_nombre}</span>",
+                "",
+                color_modelo,
+            ),
+            unsafe_allow_html=True,
+        )
+        mc1, mc2, mc3, mc4, mc5 = st.columns(5)
+        mc1.markdown(
+            tarjeta_metrica(_formatear_metros_pronostico(sub_met["MAE"], 3), "MAE Global", color_modelo),
+            unsafe_allow_html=True,
+        )
+        mc2.markdown(
+            tarjeta_metrica(_formatear_metros_pronostico(sub_met["RMSE"], 3), "RMSE Global", color_modelo),
+            unsafe_allow_html=True,
+        )
+        mc3.markdown(
+            tarjeta_metrica(_formatear_decimal_pronostico(sub_met["R2"], 2), "Coeficiente R²", color_modelo),
+            unsafe_allow_html=True,
+        )
+        mc4.markdown(
+            tarjeta_metrica(_formatear_metros_pronostico(sub_met["MAE_corto"], 3), "MAE Corto (1–7 d)", color_modelo),
+            unsafe_allow_html=True,
+        )
+        mc5.markdown(
+            tarjeta_metrica(_formatear_metros_pronostico(sub_met["MAE_largo"], 3), "MAE Largo (8–14 d)", color_modelo),
+            unsafe_allow_html=True,
+        )
+    else:
+        mets_ordenadas = sub_mets.sort_values("MAE").reset_index(drop=True)
+        mejor_mod = mets_ordenadas.iloc[0]
+        color_ganador = COLORES_MODELOS.get(mejor_mod["Modelo"], "#0284c7")
+
+        partes_ganador = [
+            f"<b>MAE Global:</b> {_formatear_metros_pronostico(mejor_mod['MAE'], 3)}",
+            f"<b>RMSE:</b> {_formatear_metros_pronostico(mejor_mod['RMSE'], 3)}",
+        ]
+        if not pd.isna(mejor_mod["MAE_largo"]):
+            partes_ganador.insert(
+                1, f"<b>MAE Largo (días 8–14):</b> {_formatear_metros_pronostico(mejor_mod['MAE_largo'], 3)}"
+            )
+        st.markdown(
+            aviso_destacado(
+                f"Mejor desempeño: <span class='acento-texto'>{mejor_mod['Modelo']}</span>",
+                " · ".join(partes_ganador),
+                color_ganador,
+                resalto=True,
+            ),
+            unsafe_allow_html=True,
+        )
+
+        brechas_vs_mejor = []
+        for idx_m, mae_val in enumerate(mets_ordenadas["MAE"]):
+            if idx_m == 0:
+                brechas_vs_mejor.append("Líder")
+            elif pd.isna(mae_val):
+                brechas_vs_mejor.append("—")
+            else:
+                diff_cm = (float(mae_val) - float(mejor_mod["MAE"])) * 100.0
+                brechas_vs_mejor.append("Empate" if diff_cm < 0.05 else f"+{numero(diff_cm, 1)} cm")
+
+        tabla_ranking = pd.DataFrame({
+            "Pos.": range(1, len(mets_ordenadas) + 1),
+            "Modelo": mets_ordenadas["Modelo"],
+            "MAE (m)": mets_ordenadas["MAE"],
+            "RMSE (m)": mets_ordenadas["RMSE"],
+            "R²": mets_ordenadas["R2"],
+            "MAE 1–7 d (m)": mets_ordenadas["MAE_corto"],
+            "MAE 8–14 d (m)": mets_ordenadas["MAE_largo"],
+            "Brecha vs mejor": brechas_vs_mejor,
+        })
+
+        def _resaltar_lider(fila: pd.Series) -> list[str]:
+            if fila["Pos."] == 1:
+                return ["background-color: rgba(245, 158, 11, 0.10); font-weight: 600" for _ in fila]
+            return ["" for _ in fila]
+
+        estilo_ranking = (
+            tabla_ranking.style.format(
+                {
+                    "MAE (m)": lambda v: _formatear_decimal_pronostico(v, 3),
+                    "RMSE (m)": lambda v: _formatear_decimal_pronostico(v, 3),
+                    "R²": lambda v: _formatear_decimal_pronostico(v, 2),
+                    "MAE 1–7 d (m)": lambda v: _formatear_decimal_pronostico(v, 3),
+                    "MAE 8–14 d (m)": lambda v: _formatear_decimal_pronostico(v, 3),
+                },
+                na_rep="—",
+            )
+            .apply(_resaltar_lider, axis=1)
+        )
+        st.dataframe(
+            estilo_ranking,
+            width="stretch",
+            height="content",
+            hide_index=True,
+            placeholder="—",
+            column_config={
+                "Pos.": st.column_config.NumberColumn("Pos.", width="small", help="Posición ordenada por menor MAE global"),
+                "Modelo": st.column_config.TextColumn("Modelo"),
+                "MAE (m)": st.column_config.NumberColumn("MAE (m)", help="Error absoluto medio en metros"),
+                "RMSE (m)": st.column_config.NumberColumn("RMSE (m)", help="Raíz del error cuadrático medio en metros"),
+                "R²": st.column_config.NumberColumn("R²", help="Coeficiente de determinación sobre días observados"),
+                "MAE 1–7 d (m)": st.column_config.NumberColumn("MAE 1–7 d (m)", help="MAE en los primeros 7 días"),
+                "MAE 8–14 d (m)": st.column_config.NumberColumn("MAE 8–14 d (m)", help="MAE en el tramo de largo plazo (días 8 a 14)"),
+                "Brecha vs mejor": st.column_config.TextColumn("Brecha vs mejor", help="Diferencia de MAE respecto al modelo líder"),
+            },
+        )
+
+    # Gráfica del evento
+    fig_evento = construir_grafica_evento(
+        historia=sub_hist,
+        ground_truth=sub_gt,
+        predicciones=sub_preds,
+        fecha_origen=t0_timestamp,
+        temporada=info_temp,
+        nombre_est=est_sim,
+        nombres_modelos=modelos_en_est,
+    )
+    st.plotly_chart(fig_evento, width="stretch", config=CONFIG_PLOTLY)
+
+    # Boletín automático en formato tarjeta
+    modelo_boletin = "Ensamble" if "Ensamble" in modelos_en_est else modelos_en_est[0]
+    trayectoria_boletin = sub_preds[sub_preds["Modelo"] == modelo_boletin]
+    historia_obs = sub_hist[sub_hist["Observado"]].sort_values("Fecha")
+    if not historia_obs.empty and not trayectoria_boletin.empty:
+        texto_boletin = redactar_boletin(
+            nombre_legible,
+            modelo_boletin,
+            t0_timestamp,
+            float(historia_obs["Nivel"].iloc[-1]),
+            trayectoria_boletin[["Fecha", "Prediccion"]],
+            UMBRALES_ALERTA.get(est_sim),
+            mae_de_prueba(rango_sel, est_sim, modelo_boletin, int(trayectoria_boletin["Horizonte"].max())),
+        )
+        color_boletin = COLORES_MODELOS.get(modelo_boletin, "#0e7490")
+        st.markdown(html_boletin_evento(texto_boletin, modelo_boletin, color_boletin), unsafe_allow_html=True)
+
+    # Tabla comparativa diaria
+    st.markdown(
+        '<div class="pr-tabla-cabecera">'
+        '<span class="pr-tabla-titulo">Comparativa diaria: nivel real vs. modelos seleccionados (m)</span>'
+        '<span class="pr-leyenda-largo"><span class="pr-leyenda-muestra"></span>Días 8–14 (largo plazo)</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    fechas_u = sub_preds.drop_duplicates("Horizonte").sort_values("Horizonte")
+    df_comp_diaria = pd.DataFrame({
+        "Día": fechas_u["Horizonte"].astype(int).values,
+        "Fecha": pd.to_datetime(fechas_u["Fecha"]).dt.strftime("%d/%m/%Y").values,
+        "Real (m)": fechas_u["Real"].values,
+    })
+    for m_nom in modelos_en_est:
+        sub_m = sub_preds[sub_preds["Modelo"] == m_nom].sort_values("Horizonte")
+        serie_m = sub_m.set_index("Horizonte")["Prediccion"].reindex(fechas_u["Horizonte"]).to_numpy()
+        df_comp_diaria[m_nom] = serie_m
+
+    formatos_diarios = {"Real (m)": lambda v: _formatear_decimal_pronostico(v, 3)}
+    config_cols_diaria: dict[str, Any] = {
+        "Día": st.column_config.NumberColumn("Día", width="small", pinned=True, help="Horizonte en días desde t₀"),
+        "Fecha": st.column_config.TextColumn("Fecha", width="small", pinned=True),
+        "Real (m)": st.column_config.NumberColumn("Real (m)", help="Nivel observado en la estación (m)"),
+    }
+    for m_nom in modelos_en_est:
+        formatos_diarios[m_nom] = lambda v: _formatear_decimal_pronostico(v, 3)
+        config_cols_diaria[m_nom] = st.column_config.NumberColumn(
+            m_nom,
+            help=f"Nivel pronosticado por {m_nom} (m)",
+        )
+
+    def _resaltar_largo_plazo(fila: pd.Series) -> list[str]:
+        if fila["Día"] >= 8:
+            return ["background-color: rgba(14, 116, 144, 0.10)" for _ in fila]
+        return ["" for _ in fila]
+
+    estilo_diario = (
+        df_comp_diaria.style.format(formatos_diarios, na_rep="—")
+        .apply(_resaltar_largo_plazo, axis=1)
+    )
+    st.dataframe(
+        estilo_diario,
+        width="stretch",
+        height="content",
+        hide_index=True,
+        placeholder="—",
+        column_config=config_cols_diaria,
+    )
+
 
 with pestana_backtest:
-    st.markdown(f"### Pronóstico por día (1 a {HORIZONTE_MAXIMO} días)")
+    st.markdown(ESTILO_CSS_PRONOSTICO, unsafe_allow_html=True)
+    st.markdown('<div class="pr-zona-ancla"></div>', unsafe_allow_html=True)
+
+    descripcion_rango_corta = RANGOS_ENTRENAMIENTO[rango_sel]["descripcion"].split(" (")[0]
     st.markdown(
-        "Elige una fecha de emisión $t_0$ y cuántos días quieres ver: cada modelo muestra su trayectoria junto al "
-        "nivel observado. Con el último dato disponible se ve el **pronóstico operativo**, que aún no tiene nivel real. "
-        f"Rango de entrenamiento: **{rango_sel}** ({RANGOS_ENTRENAMIENTO[rango_sel]['descripcion']})."
+        '<div class="pr-encabezado-tab">'
+        "<div>"
+        f"<h3>Pronóstico por día (1 a {HORIZONTE_MAXIMO} días)</h3>"
+        "<p>Elige una fecha de emisión t₀ y compara la trayectoria de cada modelo frente al nivel observado; "
+        "la última fecha corresponde al pronóstico operativo.</p>"
+        "</div>"
+        f'<span class="pr-badge-rango">Entrenamiento: <strong>{rango_sel}</strong> · {descripcion_rango_corta}</span>'
+        "</div>",
+        unsafe_allow_html=True,
     )
 
     simulacion = None
     if predicciones_rango.empty:
-        st.warning("El rango seleccionado todavía no tiene resultados. Pulsa **Entrenar con este rango** en la barra lateral "
-                   "o ejecuta `python main.py --rango " + rango_sel + "`.")
+        st.warning(
+            "El rango seleccionado todavía no tiene resultados. Pulsa **Entrenar con este rango** en la barra lateral "
+            "o ejecuta `python main.py --rango " + rango_sel + "`."
+        )
     else:
         modelos_disponibles = sorted(predicciones_rango["Modelo"].unique(), key=list(COLORES_MODELOS).index)
-        modelos_default_inicio = [m for m in ["Ensamble", "RandomForest", "LightGBM", "XGBoost", "Ridge", "Persistencia"]
-                                  if m in modelos_disponibles]
+        modelos_default_inicio = [
+            m for m in ["Ensamble", "RandomForest", "LightGBM", "XGBoost", "Ridge", "Persistencia"]
+            if m in modelos_disponibles
+        ]
 
         grupos_modelos = {
             "Líneas Base & Lineal": ["Persistencia", "Climatologia", "AnomaliaAmortiguada", "Ridge"],
@@ -1497,7 +3283,6 @@ with pestana_backtest:
             "Estadísticos & Aditivos": ["SARIMAX", "Prophet"],
             "Deep Learning & FM": ["TimesFM", "LSTM", "CNN1D", "Transformer", "Ensamble"],
         }
-        # Un grupo de pills por cada grupo de modelos; su selección vive en st.session_state[clave del grupo].
         claves_grupos = {nombre: f"pl_mod_{idx}" for idx, nombre in enumerate(grupos_modelos)}
         opciones_grupos = {
             nombre: [m for m in mods if m in modelos_disponibles] for nombre, mods in grupos_modelos.items()
@@ -1522,27 +3307,89 @@ with pestana_backtest:
             if clave not in st.session_state:
                 st.session_state[clave] = [m for m in opciones if m in modelos_default_inicio]
             else:
-                # Descarta selecciones de modelos que ya no existen en el rango elegido
                 st.session_state[clave] = [m for m in st.session_state[clave] if m in opciones]
 
-        c_head, c_acc = st.columns([2.0, 2.0])
-        with c_head:
-            st.markdown(titulo_seccion("Modelos a comparar"), unsafe_allow_html=True)
-        with c_acc:
-            b1, b2, b3 = st.columns(3)
-            b1.button("Todos", on_click=_marcar_todos, width="stretch", key="btn_btest_all")
-            b2.button("Top Modelos", on_click=_marcar_defecto, width="stretch", key="btn_btest_def")
-            b3.button("Desmarcar todo", on_click=_desmarcar_todos, width="stretch", key="btn_btest_clr")
+        total_activos_prev = sum(len(st.session_state.get(claves_grupos[n], [])) for n in opciones_grupos)
 
-        cols_grupos = st.columns(4)
-        for idx_g, (grupo_nombre, opciones_grupo) in enumerate(opciones_grupos.items()):
-            with cols_grupos[idx_g]:
-                if opciones_grupo:
-                    st.pills(
-                        grupo_nombre,
-                        opciones_grupo,
-                        selection_mode="multi",
-                        key=claves_grupos[grupo_nombre],
+        with st.container(border=True, key="pr_panel_controles"):
+            c_head, c_acc = st.columns([2.2, 1.35], vertical_alignment="center")
+            with c_head:
+                st.markdown(
+                    '<div class="pr-controles-titulo">'
+                    + titulo_seccion("Modelos a comparar")
+                    + f'<span class="pr-contador-modelos">{total_activos_prev} / {len(modelos_disponibles)} activos</span>'
+                    + "</div>",
+                    unsafe_allow_html=True,
+                )
+            with c_acc:
+                with st.container(key="pr_acciones_modelos"):
+                    b1, b2, b3 = st.columns(3, gap="small")
+                    b1.button(
+                        "Todos",
+                        on_click=_marcar_todos,
+                        width="stretch",
+                        key="btn_btest_all",
+                        help="Seleccionar todos los modelos disponibles",
+                    )
+                    b2.button(
+                        "Top",
+                        on_click=_marcar_defecto,
+                        width="stretch",
+                        key="btn_btest_def",
+                        help="Seleccionar los 6 modelos principales de referencia",
+                    )
+                    b3.button(
+                        "Desmarcar",
+                        on_click=_desmarcar_todos,
+                        width="stretch",
+                        key="btn_btest_clr",
+                        help="Quitar todos los modelos seleccionados",
+                    )
+
+            with st.container(key="pr_fila_grupos"):
+                cols_grupos = st.columns([1.48, 1.15, 0.85, 1.32], gap="small")
+                for idx_g, (grupo_nombre, opciones_grupo) in enumerate(opciones_grupos.items()):
+                    with cols_grupos[idx_g]:
+                        with st.container(key=f"pr_grupo_{idx_g}"):
+                            if opciones_grupo:
+                                st.pills(
+                                    grupo_nombre,
+                                    opciones_grupo,
+                                    selection_mode="multi",
+                                    key=claves_grupos[grupo_nombre],
+                                )
+
+            st.markdown('<hr class="pr-separador">', unsafe_allow_html=True)
+
+            emisiones = pd.DatetimeIndex(sorted(predicciones_rango["Emision"].unique()))
+            with st.container(key="pr_fila_controles"):
+                ctrl2, ctrl3, ctrl4, ctrl5 = st.columns([1.35, 1.15, 1.35, 1.15], gap="medium")
+                with ctrl2:
+                    opciones_est_btest = ["Todas las estaciones"] + sorted(predicciones_rango["Estacion"].unique())
+                    estacion_btest = st.selectbox(
+                        "Estación a evaluar",
+                        opciones_est_btest,
+                        index=opciones_est_btest.index("Ciudad_Bolivar") if "Ciudad_Bolivar" in opciones_est_btest else 0,
+                        format_func=lambda e: "Todas las estaciones" if e == "Todas las estaciones" else NOMBRES_ESTACIONES.get(e, e),
+                        key="sb_estacion_backtest",
+                    )
+                with ctrl3:
+                    fecha_origen_sel = st.date_input(
+                        "Fecha de emisión (t₀)",
+                        value=emisiones.max().date(),
+                        min_value=emisiones.min().date(),
+                        max_value=emisiones.max().date(),
+                        help="La última fecha es el pronóstico operativo (sin nivel real todavía).",
+                        key="di_fecha_origen",
+                    )
+                with ctrl4:
+                    dias_sel = st.slider("Días a mostrar", 1, HORIZONTE_MAXIMO, HORIZONTE_MAXIMO, key="sl_dias")
+                with ctrl5:
+                    lookback_sel = st.select_slider(
+                        "Historia previa (días)",
+                        options=[30, 60, 90],
+                        value=60,
+                        key="ss_lookback",
                     )
 
         seleccionados = []
@@ -1550,55 +3397,36 @@ with pestana_backtest:
             seleccionados.extend(st.session_state.get(claves_grupos[nombre], []))
         modelos_sel = [m for m in modelos_disponibles if m in seleccionados]
         if not modelos_sel:
-            st.warning("No hay ningún modelo seleccionado. Elige uno o más modelos arriba.")
-
-        st.divider()
-
-        emisiones = pd.DatetimeIndex(sorted(predicciones_rango["Emision"].unique()))
-        ctrl2, ctrl3, ctrl4, ctrl5 = st.columns([1.5, 1.3, 1.3, 1.1])
-        with ctrl2:
-            opciones_est_btest = ["Todas las estaciones"] + sorted(predicciones_rango["Estacion"].unique())
-            estacion_btest = st.selectbox(
-                "Estación a evaluar",
-                opciones_est_btest,
-                index=opciones_est_btest.index("Ciudad_Bolivar") if "Ciudad_Bolivar" in opciones_est_btest else 0,
-                format_func=lambda e: "Todas las estaciones" if e == "Todas las estaciones" else NOMBRES_ESTACIONES.get(e, e),
-                key="sb_estacion_backtest",
+            st.markdown(
+                aviso_destacado(
+                    "Ningún modelo seleccionado",
+                    "Activa uno o más modelos en el panel superior o pulsa <strong>Top</strong> para cargar la selección recomendada.",
+                    "#f59e0b",
+                    resalto=True,
+                ),
+                unsafe_allow_html=True,
             )
-        with ctrl3:
-            fecha_origen_sel = st.date_input(
-                "Fecha de emisión (t₀)",
-                value=emisiones.max().date(),
-                min_value=emisiones.min().date(),
-                max_value=emisiones.max().date(),
-                help="La última fecha es el pronóstico operativo (sin nivel real todavía).",
-                key="di_fecha_origen",
-            )
-        with ctrl4:
-            dias_sel = st.slider("Días a mostrar", 1, HORIZONTE_MAXIMO, HORIZONTE_MAXIMO, key="sl_dias")
-        with ctrl5:
-            lookback_sel = st.select_slider("Historia previa (días)", options=[30, 60, 90], value=60, key="ss_lookback")
 
         t0_timestamp = pd.Timestamp(fecha_origen_sel)
         if t0_timestamp not in emisiones:
             st.error("No hay pronósticos emitidos el " + t0_timestamp.strftime("%d/%m/%Y") + ".")
         elif modelos_sel:
-            estaciones_a_simular = sorted(predicciones_rango["Estacion"].unique()) if estacion_btest == "Todas las estaciones" else [estacion_btest]
-            simulacion = armar_evento(predicciones_rango, niveles_datos, observados_datos, t0_timestamp, dias_sel,
-                                      estaciones_a_simular, modelos_sel, lookback_sel)
+            estaciones_a_simular = (
+                sorted(predicciones_rango["Estacion"].unique())
+                if estacion_btest == "Todas las estaciones"
+                else [estacion_btest]
+            )
+            simulacion = armar_evento(
+                predicciones_rango,
+                niveles_datos,
+                observados_datos,
+                t0_timestamp,
+                dias_sel,
+                estaciones_a_simular,
+                modelos_sel,
+                lookback_sel,
+            )
             info_temp = simulacion["temporada"]
-            cuerpo_temporada = (
-                f"<b>Descripción:</b> {info_temp['descripcion']} · <b>Mes:</b> {info_temp['mes']} · "
-                f"<b>Día del año:</b> {info_temp['dia_del_anio']}"
-            )
-            st.markdown(
-                aviso_destacado(
-                    f"Emisión: {t0_timestamp.strftime('%d/%m/%Y')} · Temporada: {info_temp['nombre']}",
-                    cuerpo_temporada,
-                    info_temp["color"],
-                ),
-                unsafe_allow_html=True,
-            )
 
     if simulacion is not None:
         df_preds = simulacion["predicciones"]
@@ -1607,212 +3435,658 @@ with pestana_backtest:
         df_mets = simulacion["metricas"]
         modelos_evaluados = simulacion.get("modelos", [simulacion.get("modelo")])
 
-        st.divider()
-        mods_titulo = ", ".join(modelos_evaluados) if len(modelos_evaluados) > 1 else modelos_evaluados[0]
-        st.markdown(f"### Resultados del Evento: {mods_titulo} desde {t0_timestamp.strftime('%d/%m/%Y')}")
+        st.markdown(html_cabecera_resultados(t0_timestamp, modelos_evaluados), unsafe_allow_html=True)
 
-        estaciones_simuladas = df_preds["Estacion"].unique()
+        cuerpo_temporada = (
+            f"<b>Descripción:</b> {info_temp['descripcion']} · <b>Mes:</b> {info_temp['mes']} · "
+            f"<b>Día del año:</b> {info_temp['dia_del_anio']}"
+        )
+        st.markdown(
+            aviso_destacado(
+                f"Temporada hidrológica: {info_temp['nombre']}",
+                cuerpo_temporada,
+                info_temp["color"],
+            ),
+            unsafe_allow_html=True,
+        )
 
-        for est_sim in estaciones_simuladas:
-            nombre_legible = NOMBRES_ESTACIONES.get(est_sim, est_sim)
-            sub_preds = df_preds[df_preds["Estacion"] == est_sim]
-            sub_hist = df_hist[df_hist["Estacion"] == est_sim]
-            sub_gt = df_gt[df_gt["Estacion"] == est_sim]
-            sub_mets = df_mets[df_mets["Estacion"] == est_sim]
-
-            st.markdown(f"#### Estación: {nombre_legible}")
-
-            modelos_en_est = sub_preds["Modelo"].unique()
-
-            if sub_mets["MAE"].isna().all():
-                st.info("Pronóstico operativo: todavía no hay nivel observado en estas fechas, así que no se puede calcular "
-                        "el error. Elige una fecha de emisión anterior para auditar los modelos.")
-            # Caso 1 modelo: tarjetas clásicas de resumen
-            elif len(modelos_en_est) == 1:
-                sub_met = sub_mets.iloc[0]
-                modelo_nombre = str(sub_met["Modelo"])
-                color_modelo = COLORES_MODELOS.get(modelo_nombre, "#0284c7")
-                st.markdown(
-                    aviso_destacado(
-                        f"Modelo evaluado: <span class='acento-texto'>{modelo_nombre}</span>", "", color_modelo,
-                    ),
-                    unsafe_allow_html=True,
-                )
-                mc1, mc2, mc3, mc4, mc5 = st.columns(5)
-                r2_str = numero(sub_met["R2"]) if not pd.isna(sub_met["R2"]) else "N/A"
-                mc1.markdown(tarjeta_metrica(f"{numero(sub_met['MAE'], 3)} m", "MAE Global", color_modelo), unsafe_allow_html=True)
-                mc2.markdown(tarjeta_metrica(f"{numero(sub_met['RMSE'], 3)} m", "RMSE Global", color_modelo), unsafe_allow_html=True)
-                mc3.markdown(tarjeta_metrica(r2_str, "Coeficiente R²", color_modelo), unsafe_allow_html=True)
-                mc4.markdown(tarjeta_metrica(f"{numero(sub_met['MAE_corto'], 3)} m", "MAE Corto (h=1..7)", color_modelo), unsafe_allow_html=True)
-                mc5.markdown(tarjeta_metrica(f"{numero(sub_met['MAE_largo'], 3)} m", "MAE Largo (h=8..14)", color_modelo), unsafe_allow_html=True)
-            else:
-                # Caso multimodelo: podio y tabla de ranking comparativo
-                mets_ordenadas = sub_mets.sort_values("MAE").reset_index(drop=True)
-                mejor_mod = mets_ordenadas.iloc[0]
-                color_ganador = COLORES_MODELOS.get(mejor_mod["Modelo"], "#0284c7")
-
-                cuerpo_ganador = (
-                    f"<b>MAE Global:</b> {numero(mejor_mod['MAE'], 3)} m · "
-                    f"<b>MAE Largo (h=8..14):</b> {numero(mejor_mod['MAE_largo'], 3)} m · "
-                    f"<b>RMSE:</b> {numero(mejor_mod['RMSE'], 3)} m"
-                )
-                st.markdown(
-                    aviso_destacado(
-                        f"Mejor Desempeño: <span class='acento-texto'>{mejor_mod['Modelo']}</span>",
-                        cuerpo_ganador,
-                        color_ganador,
-                        resalto=True,
-                    ),
-                    unsafe_allow_html=True,
-                )
-
-                tabla_ranking = mets_ordenadas[["Modelo", "MAE", "RMSE", "R2", "MAE_corto", "MAE_largo"]].copy()
-                tabla_ranking["Brecha vs Mejor"] = (tabla_ranking["MAE"] - mejor_mod["MAE"]).apply(lambda v: f"+{v*100:.1f} cm" if v > 0.0001 else "Líder ")
-
-                st.dataframe(
-                    tabla_ranking.style.format({
-                        "MAE": "{:.3f} m",
-                        "RMSE": "{:.3f} m",
-                        "R2": "{:.2f}",
-                        "MAE_corto": "{:.3f} m",
-                        "MAE_largo": "{:.3f} m",
-                    }, na_rep="N/A"),
-                    width="stretch",
-                )
-
-            # GRÁFICA MULTIMODELO (TODOS LOS MODELOS EN UNA SOLA GRÁFICA)
-            fig_evento = construir_grafica_evento(
-                historia=sub_hist,
-                ground_truth=sub_gt,
-                predicciones=sub_preds,
-                fecha_origen=t0_timestamp,
-                temporada=info_temp,
-                nombre_est=est_sim,
-                nombres_modelos=modelos_en_est,
+        estaciones_simuladas = list(df_preds["Estacion"].unique())
+        if len(estaciones_simuladas) > 1:
+            etiquetas_sub = [NOMBRES_ESTACIONES.get(e, e) for e in estaciones_simuladas]
+            sub_pestanas = st.tabs(etiquetas_sub)
+            for sub_tab, est_sim in zip(sub_pestanas, estaciones_simuladas):
+                with sub_tab:
+                    renderizar_estacion_evento(
+                        est_sim=est_sim,
+                        sub_preds=df_preds[df_preds["Estacion"] == est_sim],
+                        sub_hist=df_hist[df_hist["Estacion"] == est_sim],
+                        sub_gt=df_gt[df_gt["Estacion"] == est_sim],
+                        sub_mets=df_mets[df_mets["Estacion"] == est_sim],
+                        t0_timestamp=t0_timestamp,
+                        info_temp=info_temp,
+                        rango_sel=rango_sel,
+                    )
+        else:
+            est_sim = estaciones_simuladas[0]
+            renderizar_estacion_evento(
+                est_sim=est_sim,
+                sub_preds=df_preds[df_preds["Estacion"] == est_sim],
+                sub_hist=df_hist[df_hist["Estacion"] == est_sim],
+                sub_gt=df_gt[df_gt["Estacion"] == est_sim],
+                sub_mets=df_mets[df_mets["Estacion"] == est_sim],
+                t0_timestamp=t0_timestamp,
+                info_temp=info_temp,
+                rango_sel=rango_sel,
             )
-            st.plotly_chart(fig_evento, width="stretch", config=CONFIG_PLOTLY)
 
-            # BOLETÍN AUTOMÁTICO (plantilla con las cifras del modelo; usa el ensamble si está seleccionado)
-            modelo_boletin = "Ensamble" if "Ensamble" in modelos_en_est else modelos_en_est[0]
-            trayectoria_boletin = sub_preds[sub_preds["Modelo"] == modelo_boletin]
-            historia_obs = sub_hist[sub_hist["Observado"]].sort_values("Fecha")
-            if not historia_obs.empty:
-                st.markdown("##### Boletín automático")
-                st.info(redactar_boletin(
-                    nombre_legible, modelo_boletin, t0_timestamp, float(historia_obs["Nivel"].iloc[-1]),
-                    trayectoria_boletin[["Fecha", "Prediccion"]], UMBRALES_ALERTA.get(est_sim),
-                    mae_de_prueba(rango_sel, est_sim, modelo_boletin, int(trayectoria_boletin["Horizonte"].max())),
-                ))
 
-            # TABLA COMPARATIVA DIARIA
-            st.markdown("##### Comparativa Diaria: Nivel Real vs Modelos Seleccionados")
-            fechas_u = sub_preds.drop_duplicates("Horizonte").sort_values("Horizonte")
-            df_comp_diaria = pd.DataFrame({
-                "Horizonte": fechas_u["Horizonte"].values,
-                "Fecha": pd.to_datetime(fechas_u["Fecha"]).dt.strftime("%d/%m/%Y").values,
-                "Nivel Real (m)": fechas_u["Real"].values,
-            })
-            for m_nom in modelos_en_est:
-                sub_m = sub_preds[sub_preds["Modelo"] == m_nom].sort_values("Horizonte")
-                df_comp_diaria[f"Pred {m_nom} (m)"] = sub_m["Prediccion"].values
+ESTILO_CSS_RANKING = """
+<style>
+.ranking-intro {
+    margin: -0.25rem 0 0.75rem 0;
+    color: var(--c-texto-2);
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+.ranking-chips-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    min-height: 40px;
+}
+.ranking-chips-barra .chip {
+    padding: 0.42rem 0.8rem;
+    border: 1px solid var(--c-borde);
+    background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
+    font-size: 0.79rem;
+    line-height: 1.35;
+}
+.ranking-chips-barra .chip-etiqueta {
+    color: var(--c-texto-2);
+}
+.ranking-chips-barra .chip-valor {
+    color: var(--c-texto);
+    font-weight: 700;
+}
+.ranking-seccion-sep {
+    margin-top: 0.85rem;
+}
+.ranking-podio-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin: 0.15rem 0 1.15rem 0;
+    align-items: stretch;
+}
+.ranking-podio-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0.95rem 1.1rem;
+    border: 1px solid var(--c-borde);
+    border-top: 3px solid var(--acento-modelo, var(--c-acento));
+    border-radius: var(--radio-md);
+    background: var(--c-superficie);
+    box-shadow: var(--sombra-1);
+    transition: transform var(--dur-rapida) var(--curva), box-shadow var(--dur-rapida) var(--curva);
+    animation: aparecer var(--dur-media) var(--curva) backwards;
+}
+.ranking-podio-card:nth-child(2) {
+    animation-delay: 50ms;
+}
+.ranking-podio-card:nth-child(3) {
+    animation-delay: 100ms;
+}
+.ranking-podio-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--sombra-2);
+}
+.ranking-podio-card--primero {
+    border-color: color-mix(in srgb, var(--c-resalto) 48%, var(--c-borde));
+    border-top: 3px solid var(--c-resalto);
+    background: color-mix(in srgb, var(--c-resalto) 8%, var(--c-superficie));
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.11), var(--sombra-1);
+}
+.ranking-podio-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+}
+.ranking-podio-pos {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.14rem 0.6rem;
+    border-radius: 9999px;
+    background: var(--c-superficie-2);
+    color: var(--c-texto-2);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+.ranking-podio-card--primero .ranking-podio-pos {
+    border: 1px solid color-mix(in srgb, var(--c-resalto) 42%, var(--c-borde));
+    background: color-mix(in srgb, var(--c-resalto) 20%, var(--c-superficie));
+    color: var(--c-resalto-texto);
+}
+.ranking-podio-brecha {
+    color: var(--c-texto-3);
+    font-size: 0.74rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.ranking-podio-modelo {
+    display: flex;
+    align-items: center;
+    gap: 0.48rem;
+    color: var(--acento-modelo, var(--c-texto));
+    font-size: 1.06rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ranking-podio-punto {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--acento-modelo, var(--c-acento));
+}
+.ranking-podio-mae-fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.45rem;
+    margin: 0.45rem 0 0.7rem 0;
+}
+.ranking-podio-mae {
+    color: var(--c-texto);
+    font-size: 1.62rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+.ranking-podio-mae-etiqueta {
+    margin-left: 0.3rem;
+    color: var(--c-texto-3);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+.ranking-podio-mejora {
+    padding: 0.16rem 0.55rem;
+    border-radius: 9999px;
+    background: var(--c-acento-suave);
+    color: var(--c-acento-hover);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.ranking-podio-mejora--neutro {
+    background: var(--c-superficie-2);
+    color: var(--c-texto-2);
+}
+.ranking-podio-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    margin-top: auto;
+    padding-top: 0.55rem;
+    border-top: 1px solid color-mix(in srgb, var(--c-borde) 70%, transparent);
+    color: var(--c-texto-2);
+    font-size: 0.77rem;
+    line-height: 1.3;
+}
+@media (max-width: 960px) {
+    .ranking-chips-barra {
+        justify-content: flex-start;
+    }
+    .ranking-podio-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ranking-podio-card:hover {
+        transform: none;
+    }
+}
+</style>
+"""
 
-            formatos_cols = {"Nivel Real (m)": "{:.3f}"}
-            for m_nom in modelos_en_est:
-                formatos_cols[f"Pred {m_nom} (m)"] = "{:.3f}"
 
-            st.dataframe(
-                df_comp_diaria.style.format(formatos_cols, na_rep="— (No Observado)")
-                .apply(lambda row: ["background-color: rgba(56, 189, 248, 0.10)" if row["Horizonte"] >= 8 else "" for _ in row], axis=1),
-                width="stretch",
+def entero_es(valor: int) -> str:
+    """Formatea un entero con punto como separador de miles para la interfaz en español."""
+    return f"{int(valor):,}".replace(",", ".")
+
+
+def contar_dias_evaluados_ranking(
+    predicciones: pd.DataFrame,
+    observados: pd.DataFrame,
+    inicio_prueba: pd.Timestamp,
+    estacion: str,
+    horizonte: int | None,
+) -> int:
+    """Cuenta los días observados evaluados en la prueba para la estación y el horizonte elegidos."""
+    if not predicciones.empty and "Estacion" in predicciones.columns:
+        sub = predicciones[(predicciones["Estacion"] == estacion) & predicciones["Observado"]]
+        if horizonte is not None:
+            sub = sub[sub["Horizonte"] == horizonte]
+        if not sub.empty:
+            return int(sub["Fecha"].nunique())
+    if estacion in observados.columns:
+        return int(observados.loc[inicio_prueba:, estacion].sum())
+    return 0
+
+
+def construir_html_podio_ranking(ranking: pd.DataFrame, persistencia_mae_cm: float | None) -> str:
+    """Construye el podio de los 3 mejores modelos con tarjetas de igual altura y el 1.º resaltado en ámbar."""
+    top_modelos = ranking.head(3)
+    tarjetas = []
+    for _, fila in top_modelos.iterrows():
+        posicion = int(fila["Posicion"])
+        modelo = str(fila["Modelo"])
+        color_modelo = COLORES_MODELOS.get(modelo, "#0e7490")
+        mae_cm = 100.0 * float(fila["MAE"])
+        rmse_cm = 100.0 * float(fila["RMSE"])
+        nse = float(fila["NSE"])
+        mejora = float(fila["Mejora"])
+        brecha_cm = float(fila["Brecha_cm"])
+
+        es_primero = posicion == 1
+        clase_card = "ranking-podio-card ranking-podio-card--primero" if es_primero else "ranking-podio-card"
+        etiqueta_pos = "1.º · Mejor modelo" if es_primero else f"{posicion}.º puesto"
+        if es_primero:
+            texto_brecha = (
+                f"Persistencia: {numero(persistencia_mae_cm, 1)} cm"
+                if persistencia_mae_cm is not None
+                else "Líder del ranking"
             )
+        else:
+            texto_brecha = f"+{numero(brecha_cm, 1)} cm vs 1.º"
+
+        if mejora > 0:
+            texto_mejora = f"▼ {numero(mejora, 1)} % vs persistencia"
+            clase_mejora = "ranking-podio-mejora"
+        else:
+            texto_mejora = f"{numero(mejora, 1)} % vs persistencia"
+            clase_mejora = "ranking-podio-mejora ranking-podio-mejora--neutro"
+
+        tarjetas.append(
+            f'<div class="{clase_card}" style="--acento-modelo: {color_modelo}">'
+            '<div class="ranking-podio-encabezado">'
+            f'<span class="ranking-podio-pos">{etiqueta_pos}</span>'
+            f'<span class="ranking-podio-brecha">{texto_brecha}</span>'
+            "</div>"
+            '<div class="ranking-podio-modelo">'
+            '<span class="ranking-podio-punto"></span>'
+            f"<span>{modelo}</span>"
+            "</div>"
+            '<div class="ranking-podio-mae-fila">'
+            f'<div><span class="ranking-podio-mae">{numero(mae_cm, 1)} cm</span>'
+            '<span class="ranking-podio-mae-etiqueta">MAE</span></div>'
+            f'<span class="{clase_mejora}">{texto_mejora}</span>'
+            "</div>"
+            '<div class="ranking-podio-pie">'
+            f"<span>RMSE <b>{numero(rmse_cm, 1)} cm</b></span>"
+            f"<span>NSE <b>{numero(nse, 3)}</b></span>"
+            "</div>"
+            "</div>"
+        )
+
+    num_cols = max(1, len(tarjetas))
+    estilo_grid = f' style="grid-template-columns: repeat({num_cols}, minmax(0, 1fr))"' if num_cols < 3 else ""
+    return f'<div class="ranking-podio-grid"{estilo_grid}>' + "".join(tarjetas) + "</div>"
+
+
+def construir_grafica_barras_mae(ranking: pd.DataFrame, titulo: str, altura: int) -> go.Figure:
+    """Gráfica de barras horizontales del MAE (cm) ordenada, con el mejor en teal y persistencia en gris."""
+    modelos = ranking["Modelo"].tolist()
+    valores_cm = (100.0 * ranking["MAE"]).tolist()
+    mejoras = ranking["Mejora"].tolist()
+    colores_barras = []
+    for idx, modelo in enumerate(modelos):
+        if idx == 0:
+            colores_barras.append("#0e7490")
+        elif modelo == "Persistencia":
+            colores_barras.append("#64748b")
+        else:
+            colores_barras.append("#7aa3b8")
+
+    etiquetas = [f" {numero(val, 1)}" for val in valores_cm]
+    hover_textos = [
+        f"<b>{mod}</b><br>MAE: {numero(val, 1)} cm<br>Mejora vs persistencia: {numero(mej, 1)} %"
+        for mod, val, mej in zip(modelos, valores_cm, mejoras)
+    ]
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=valores_cm,
+        y=modelos,
+        orientation="h",
+        marker=dict(color=colores_barras, line=dict(width=0)),
+        text=etiquetas,
+        textposition="outside",
+        textfont=dict(family=FUENTE_GRAFICA, size=10.5, color=COLOR_EJE),
+        hovertext=hover_textos,
+        hoverinfo="text",
+        cliponaxis=False,
+    ))
+
+    estilo_grafica(fig, titulo, eje_y="", altura=altura)
+    max_val = max(valores_cm) if valores_cm else 10.0
+    fig.update_layout(
+        showlegend=False,
+        hovermode="closest",
+        bargap=0.28,
+        margin=dict(l=6, r=14, t=54, b=36),
+        xaxis=dict(
+            title=dict(text="MAE (cm)", font=dict(size=12, color=COLOR_EJE)),
+            range=[0, max_val * 1.42],
+            showgrid=True,
+            gridcolor=COLOR_REJILLA,
+            zeroline=True,
+            zerolinecolor=COLOR_REJILLA,
+        ),
+        yaxis=dict(
+            autorange="reversed",
+            showgrid=False,
+            automargin=True,
+            tickfont=dict(size=11, color=COLOR_TEXTO_GRAFICA),
+        ),
+    )
+    return fig
+
+
+def construir_grafica_error_horizonte(
+    metricas_rango: pd.DataFrame,
+    ranking: pd.DataFrame,
+    estacion: str,
+    horizonte_sel: int | None,
+) -> go.Figure:
+    """Gráfica a ancho completo de la evolución del MAE (cm) por día de anticipación."""
+    fig = go.Figure()
+    modelos_grafica = list(ranking["Modelo"].head(6))
+    if "Persistencia" in ranking["Modelo"].values and "Persistencia" not in modelos_grafica:
+        modelos_grafica.append("Persistencia")
+
+    for modelo in modelos_grafica:
+        curva = metricas_rango[
+            (metricas_rango["Estacion"] == estacion) & (metricas_rango["Modelo"] == modelo)
+        ].sort_values("Horizonte")
+        y_cm = 100.0 * curva["MAE"]
+        es_persistencia = modelo == "Persistencia"
+        fig.add_trace(go.Scatter(
+            x=curva["Horizonte"],
+            y=y_cm,
+            name=modelo,
+            mode="lines+markers",
+            line=dict(
+                color=COLORES_MODELOS.get(modelo, "#475569"),
+                width=2.2 if es_persistencia else 2.6,
+                dash="dot" if es_persistencia else "solid",
+            ),
+            marker=dict(size=5 if es_persistencia else 6),
+            customdata=[numero(float(v), 1) for v in y_cm],
+            hovertemplate="%{customdata} cm<extra>" + modelo + "</extra>",
+        ))
+
+    if horizonte_sel is not None:
+        posicion_etiqueta = "top left" if horizonte_sel >= HORIZONTE_MAXIMO - 2 else "top right"
+        fig.add_vline(
+            x=horizonte_sel,
+            line=dict(color="#f59e0b", width=1.6, dash="dash"),
+            annotation_text=f"h = {horizonte_sel} " + ("día" if horizonte_sel == 1 else "días"),
+            annotation_position=posicion_etiqueta,
+            annotation_font=dict(size=11, color="#78350f"),
+            annotation_bgcolor="rgba(246, 249, 251, 0.92)",
+            annotation_borderpad=3,
+        )
+
+    nombre_est = NOMBRES_ESTACIONES.get(estacion, estacion)
+    estilo_grafica(
+        fig,
+        f"Error por horizonte en {nombre_est}: los 6 mejores modelos y la persistencia",
+        "MAE (cm)",
+        altura=400,
+    )
+    fig.update_layout(margin=dict(l=12, r=16, t=78, b=40))
+    fig.update_xaxes(
+        title=dict(text="Días de anticipación", font=dict(size=12, color=COLOR_EJE)),
+        dtick=1,
+        range=[0.7, HORIZONTE_MAXIMO + 0.3],
+    )
+    return fig
+
+
+def construir_grafica_dumbbell_rangos(
+    comparacion: pd.DataFrame,
+    rango_actual: str,
+    otro_rango: str,
+    titulo: str,
+    altura: int,
+) -> go.Figure:
+    """Gráfica tipo dumbbell con el MAE (cm) de ambos rangos por modelo unidos por segmento."""
+    fig = go.Figure()
+    modelos = comparacion["Modelo"].tolist()
+    mae_a = (100.0 * comparacion["MAE_a"]).tolist()
+    mae_b = (100.0 * comparacion["MAE_b"]).tolist()
+    difs = [a - b for a, b in zip(mae_a, mae_b)]
+
+    for mod, val_a, val_b, dif in zip(modelos, mae_a, mae_b, difs):
+        if dif < -0.05:
+            color_linea = "#0e7490"
+        elif dif > 0.05:
+            color_linea = "#f59e0b"
+        else:
+            color_linea = "#94a3b8"
+        fig.add_trace(go.Scatter(
+            x=[val_a, val_b],
+            y=[mod, mod],
+            mode="lines",
+            line=dict(color=color_linea, width=2.8),
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+
+    etiqueta_a = rango_actual.capitalize() + " (" + RANGOS_ENTRENAMIENTO[rango_actual]["descripcion"].split(" (")[0] + ")"
+    etiqueta_b = otro_rango.capitalize() + " (" + RANGOS_ENTRENAMIENTO[otro_rango]["descripcion"].split(" (")[0] + ")"
+
+    hover_a = [
+        f"<b>{mod}</b><br>{rango_actual.capitalize()}: {numero(a, 1)} cm<br>"
+        f"{otro_rango.capitalize()}: {numero(b, 1)} cm<br>"
+        f"Diferencia: {('+' if d > 0 else '')}{numero(d, 1)} cm"
+        for mod, a, b, d in zip(modelos, mae_a, mae_b, difs)
+    ]
+    hover_b = [
+        f"<b>{mod}</b><br>{otro_rango.capitalize()}: {numero(b, 1)} cm<br>"
+        f"{rango_actual.capitalize()}: {numero(a, 1)} cm<br>"
+        f"Diferencia: {('+' if d > 0 else '')}{numero(d, 1)} cm"
+        for mod, a, b, d in zip(modelos, mae_a, mae_b, difs)
+    ]
+
+    fig.add_trace(go.Scatter(
+        x=mae_b,
+        y=modelos,
+        name=etiqueta_b,
+        mode="markers",
+        marker=dict(size=10, color="#f59e0b", line=dict(color=COLOR_FONDO_GRAFICA, width=1.6)),
+        hovertext=hover_b,
+        hoverinfo="text",
+    ))
+    fig.add_trace(go.Scatter(
+        x=mae_a,
+        y=modelos,
+        name=etiqueta_a,
+        mode="markers",
+        marker=dict(size=10, color="#0e7490", line=dict(color=COLOR_FONDO_GRAFICA, width=1.6)),
+        hovertext=hover_a,
+        hoverinfo="text",
+    ))
+
+    estilo_grafica(fig, titulo, eje_y="", altura=altura)
+    max_val = max(mae_a + mae_b) if (mae_a or mae_b) else 10.0
+    fig.update_layout(
+        hovermode="closest",
+        margin=dict(l=8, r=16, t=92, b=36),
+        legend=dict(
+            orientation="h",
+            x=0.01,
+            y=1.01,
+            yanchor="bottom",
+            font=dict(size=11, color=COLOR_EJE),
+        ),
+        xaxis=dict(
+            title=dict(text="MAE (cm)", font=dict(size=12, color=COLOR_EJE)),
+            range=[0, max_val * 1.1],
+            showgrid=True,
+            gridcolor=COLOR_REJILLA,
+            zeroline=True,
+            zerolinecolor=COLOR_REJILLA,
+        ),
+        yaxis=dict(
+            autorange="reversed",
+            showgrid=True,
+            gridcolor="rgba(12, 45, 72, 0.05)",
+            automargin=True,
+            tickfont=dict(size=11, color=COLOR_TEXTO_GRAFICA),
+        ),
+    )
+    return fig
+
+
+def formato_diferencia_cm(valor: float) -> str:
+    """Formatea una diferencia en cm con signo explícito y coma decimal."""
+    if abs(valor) < 0.05:
+        return "0,0"
+    signo = "+" if valor > 0 else "-"
+    return f"{signo}{numero(abs(valor), 1)}"
+
+
+def estilo_celda_diferencia(valor: float) -> str:
+    """Colorea sutilmente la diferencia de MAE: teal si mejora el rango activo, ámbar si empeora."""
+    if valor < -0.05:
+        return "color: #0e7490; font-weight: 600;"
+    if valor > 0.05:
+        return "color: #b45309; font-weight: 600;"
+    return "color: #5f7689;"
 
 
 with pestana_ranking:
+    st.markdown(ESTILO_CSS_RANKING, unsafe_allow_html=True)
     st.markdown("### Ranking de modelos")
     st.markdown(
+        '<p class="ranking-intro">'
         "Error de cada modelo sobre toda la prueba (2020 a feb 2025), calculado solo con días observados. "
-        f"Rango de entrenamiento: **{rango_sel}** ({RANGOS_ENTRENAMIENTO[rango_sel]['descripcion']})."
+        f"Rango de entrenamiento: <b>{rango_sel}</b> ({RANGOS_ENTRENAMIENTO[rango_sel]['descripcion']})."
+        "</p>",
+        unsafe_allow_html=True,
     )
     archivo_metricas = CARPETA_BASE_SALIDA / rango_sel / "metrics.json"
     metricas_rango = obtener_metricas(rango_sel, archivo_metricas.stat().st_mtime if archivo_metricas.exists() else 0.0)
     if metricas_rango.empty:
         st.warning("El rango seleccionado todavía no tiene resultados. Pulsa **Entrenar con este rango** en la barra lateral.")
     else:
-        col_est, col_hor = st.columns(2)
+        col_est, col_hor, col_chips = st.columns([1.15, 1.15, 2.7], vertical_alignment="bottom")
         with col_est:
             estacion_rank = st.selectbox(
-                "Estación", sorted(metricas_rango["Estacion"].unique()),
-                format_func=lambda e: NOMBRES_ESTACIONES.get(e, e), key="sb_rank_estacion",
+                "Estación",
+                sorted(metricas_rango["Estacion"].unique()),
+                format_func=lambda e: NOMBRES_ESTACIONES.get(e, e),
+                key="sb_rank_estacion",
             )
         with col_hor:
             opciones_horizonte = ["Promedio de 1 a " + str(HORIZONTE_MAXIMO)] + list(range(1, HORIZONTE_MAXIMO + 1))
             horizonte_rank = st.selectbox(
-                "Horizonte del pronóstico", opciones_horizonte, index=HORIZONTE_MAXIMO,
+                "Horizonte del pronóstico",
+                opciones_horizonte,
+                index=HORIZONTE_MAXIMO,
                 format_func=lambda h: h if isinstance(h, str) else str(h) + (" día" if h == 1 else " días"),
                 key="sb_rank_horizonte",
             )
+
         horizonte_calculo = None if isinstance(horizonte_rank, str) else horizonte_rank
         ranking = armar_ranking(metricas_rango, estacion_rank, horizonte_calculo)
-        mejor = ranking.iloc[0]
-        persistencia_fila = ranking[ranking["Modelo"] == "Persistencia"].iloc[0]
-        color_mejor = COLORES_MODELOS.get(mejor["Modelo"], "#0284c7")
-        cuerpo_mejor = (
-            f"MAE {numero(100 * mejor['MAE'], 1)} cm · RMSE {numero(100 * mejor['RMSE'], 1)} cm · "
-            f"NSE {numero(mejor['NSE'], 3)} · {numero(mejor['Mejora'], 0)} % menos error que la persistencia "
-            f"({numero(100 * persistencia_fila['MAE'], 1)} cm)"
-        )
-        st.markdown(
-            aviso_destacado(
-                f"Mejor modelo: <span class='acento-texto'>{mejor['Modelo']}</span>",
-                cuerpo_mejor,
-                color_mejor,
-                resalto=True,
-            ),
-            unsafe_allow_html=True,
+        persistencia_df = ranking[ranking["Modelo"] == "Persistencia"]
+        persistencia_mae_cm = 100.0 * float(persistencia_df.iloc[0]["MAE"]) if not persistencia_df.empty else None
+        dias_evaluados = contar_dias_evaluados_ranking(
+            predicciones_rango, observados_datos, inicio_prueba_calc, estacion_rank, horizonte_calculo,
         )
 
-        tabla_ranking = pd.DataFrame({
-            "Posición": ranking["Posicion"],
-            "Modelo": ranking["Modelo"],
-            "MAE (cm)": 100 * ranking["MAE"],
-            "RMSE (cm)": 100 * ranking["RMSE"],
-            "NSE": ranking["NSE"],
-            "Mejora vs persistencia (%)": ranking["Mejora"],
-            "Brecha vs el mejor (cm)": ranking["Brecha_cm"],
-        })
-        st.dataframe(
-            tabla_ranking,
-            width="stretch",
-            hide_index=True,
-            column_config={
-                "Posición": st.column_config.NumberColumn("Posición", format="%d", width="small"),
-                "Modelo": st.column_config.TextColumn("Modelo"),
-                "MAE (cm)": st.column_config.NumberColumn("MAE (cm)", format="%.1f"),
-                "RMSE (cm)": st.column_config.NumberColumn("RMSE (cm)", format="%.1f"),
-                "NSE": st.column_config.NumberColumn("NSE", format="%.3f"),
-                "Mejora vs persistencia (%)": st.column_config.ProgressColumn(
-                    "Mejora vs persistencia (%)", min_value=0, max_value=100, format="%.0f",
-                ),
-                "Brecha vs el mejor (cm)": st.column_config.NumberColumn("Brecha vs el mejor (cm)", format="%+.1f"),
-            },
-        )
+        chips_ranking = [
+            chip_estado("Modelos", str(len(ranking))),
+            chip_estado("Días evaluados", entero_es(dias_evaluados)),
+        ]
+        if persistencia_mae_cm is not None:
+            chips_ranking.append(chip_estado("Persistencia", f"{numero(persistencia_mae_cm, 1)} cm"))
+        with col_chips:
+            st.markdown('<div class="ranking-chips-barra">' + "".join(chips_ranking) + "</div>", unsafe_allow_html=True)
 
-        fig_ranking = go.Figure()
-        modelos_grafica = list(ranking["Modelo"].head(6))
-        if "Persistencia" not in modelos_grafica:
-            modelos_grafica.append("Persistencia")
-        for modelo in modelos_grafica:
-            curva = metricas_rango[(metricas_rango["Estacion"] == estacion_rank) & (metricas_rango["Modelo"] == modelo)].sort_values("Horizonte")
-            fig_ranking.add_trace(go.Scatter(
-                x=curva["Horizonte"], y=100 * curva["MAE"], name=modelo, mode="lines+markers",
-                line=dict(color=COLORES_MODELOS.get(modelo, "#475569"), width=2.5, dash="dot" if modelo == "Persistencia" else "solid"),
-                hovertemplate="%{y:.1f} cm<extra>" + modelo + "</extra>",
-            ))
-        estilo_grafica(fig_ranking, "Error por horizonte: los 6 mejores modelos y la persistencia", "MAE (cm)", altura=420)
-        fig_ranking.update_xaxes(title="Días de anticipación", dtick=1)
+        st.markdown('<div class="ranking-seccion-sep"></div>', unsafe_allow_html=True)
+        st.markdown(titulo_seccion("Podio de precisión", resalto=True), unsafe_allow_html=True)
+        st.markdown(construir_html_podio_ranking(ranking, persistencia_mae_cm), unsafe_allow_html=True)
+
+        etiqueta_horizonte = (
+            "promedio 1–" + str(HORIZONTE_MAXIMO) + " días"
+            if horizonte_calculo is None
+            else str(horizonte_calculo) + (" día" if horizonte_calculo == 1 else " días")
+        )
+        st.markdown(titulo_seccion("Clasificación completa y MAE por modelo"), unsafe_allow_html=True)
+        altura_tabla = 35 * len(ranking) + 38
+        altura_barras = altura_tabla
+
+        col_tabla_rank, col_barras_rank = st.columns([1.68, 1.0], gap="medium")
+        with col_tabla_rank:
+            tabla_ranking = pd.DataFrame({
+                "Posición": ranking["Posicion"],
+                "Modelo": ranking["Modelo"],
+                "MAE (cm)": 100 * ranking["MAE"],
+                "RMSE (cm)": 100 * ranking["RMSE"],
+                "NSE": ranking["NSE"],
+                "Mejora vs persistencia (%)": ranking["Mejora"],
+                "Brecha vs el mejor (cm)": ranking["Brecha_cm"],
+            })
+            st.dataframe(
+                tabla_ranking,
+                width="stretch",
+                height=altura_tabla,
+                hide_index=True,
+                column_config={
+                    "Posición": st.column_config.NumberColumn("#", format="%d", width=34),
+                    "Modelo": st.column_config.TextColumn("Modelo", width=140),
+                    "MAE (cm)": st.column_config.NumberColumn("MAE (cm)", format="%.1f", width=60),
+                    "RMSE (cm)": st.column_config.NumberColumn("RMSE (cm)", format="%.1f", width=64),
+                    "NSE": st.column_config.NumberColumn("NSE", format="%.3f", width=50),
+                    "Mejora vs persistencia (%)": st.column_config.ProgressColumn(
+                        "Mejora (%)", min_value=0, max_value=100, format="%.0f", width=82,
+                    ),
+                    "Brecha vs el mejor (cm)": st.column_config.NumberColumn("Brecha", format="%+.1f", width=56),
+                },
+            )
+        with col_barras_rank:
+            titulo_barras = f"MAE por modelo ({etiqueta_horizonte})"
+            fig_barras = construir_grafica_barras_mae(ranking, titulo_barras, altura=altura_barras)
+            st.plotly_chart(fig_barras, width="stretch", config=CONFIG_PLOTLY)
+
+        st.markdown('<div class="ranking-seccion-sep"></div>', unsafe_allow_html=True)
+        fig_ranking = construir_grafica_error_horizonte(metricas_rango, ranking, estacion_rank, horizonte_calculo)
         st.plotly_chart(fig_ranking, width="stretch", config=CONFIG_PLOTLY)
 
-        st.markdown("#### Comparación de los dos rangos de entrenamiento")
+        st.markdown('<div class="ranking-seccion-sep"></div>', unsafe_allow_html=True)
+        st.markdown(titulo_seccion("Comparación de los dos rangos de entrenamiento"), unsafe_allow_html=True)
         otro_rango = [r for r in RANGOS_ENTRENAMIENTO if r != rango_sel][0]
         archivo_otro = CARPETA_BASE_SALIDA / otro_rango / "metrics.json"
         metricas_otro = obtener_metricas(otro_rango, archivo_otro.stat().st_mtime if archivo_otro.exists() else 0.0)
@@ -1821,14 +4095,49 @@ with pestana_ranking:
         else:
             ranking_otro = armar_ranking(metricas_otro, estacion_rank, horizonte_calculo)
             comparacion = ranking.merge(ranking_otro, on="Modelo", suffixes=("_a", "_b"))
-            tabla_comparacion = pd.DataFrame({
-                "Modelo": comparacion["Modelo"],
-                "MAE " + rango_sel + " (cm)": 100 * comparacion["MAE_a"],
-                "MAE " + otro_rango + " (cm)": 100 * comparacion["MAE_b"],
-                "Diferencia (cm)": 100 * (comparacion["MAE_a"] - comparacion["MAE_b"]),
-            })
-            st.dataframe(
-                tabla_comparacion.style.format({c: "{:.1f}" for c in tabla_comparacion.columns if c != "Modelo"} | {"Diferencia (cm)": "{:+.1f}"}),
-                width="stretch", hide_index=True,
+            altura_tabla_comp = 35 * len(comparacion) + 38
+            altura_dumbbell = altura_tabla_comp
+
+            col_dumb, col_comp_tab = st.columns([1.02, 1.0], gap="medium")
+            with col_dumb:
+                titulo_dumb = f"MAE por rango: {rango_sel} vs {otro_rango} ({etiqueta_horizonte})"
+                fig_dumb = construir_grafica_dumbbell_rangos(
+                    comparacion, rango_sel, otro_rango, titulo_dumb, altura=altura_dumbbell,
+                )
+                st.plotly_chart(fig_dumb, width="stretch", config=CONFIG_PLOTLY)
+            with col_comp_tab:
+                col_mae_a = rango_sel.capitalize() + " (cm)"
+                col_mae_b = otro_rango.capitalize() + " (cm)"
+                tabla_comparacion = pd.DataFrame({
+                    "Modelo": comparacion["Modelo"],
+                    col_mae_a: 100.0 * comparacion["MAE_a"],
+                    col_mae_b: 100.0 * comparacion["MAE_b"],
+                    "Dif. (cm)": 100.0 * (comparacion["MAE_a"] - comparacion["MAE_b"]),
+                })
+                estilo_comp = (
+                    tabla_comparacion.style
+                    .format({
+                        col_mae_a: lambda v: numero(float(v), 1),
+                        col_mae_b: lambda v: numero(float(v), 1),
+                        "Dif. (cm)": lambda v: formato_diferencia_cm(float(v)),
+                    })
+                    .map(estilo_celda_diferencia, subset=["Dif. (cm)"])
+                )
+                st.dataframe(
+                    estilo_comp,
+                    width="stretch",
+                    height=altura_tabla_comp,
+                    hide_index=True,
+                    column_config={
+                        "Modelo": st.column_config.Column("Modelo", width=136),
+                        col_mae_a: st.column_config.Column(col_mae_a, width=90),
+                        col_mae_b: st.column_config.Column(col_mae_b, width=88),
+                        "Dif. (cm)": st.column_config.Column("Dif. (cm)", width=64),
+                    },
+                )
+
+            mejoran_actual = int((100.0 * (comparacion["MAE_a"] - comparacion["MAE_b"]) < -0.05).sum())
+            st.caption(
+                f"Una diferencia negativa indica menor error con el rango **{rango_sel}** que con **{otro_rango}** "
+                f"({mejoran_actual} de {len(comparacion)} modelos mejoran con {rango_sel} en este horizonte)."
             )
-            st.caption("Una diferencia negativa significa que el rango " + rango_sel + " tiene menos error que el " + otro_rango + ".")
