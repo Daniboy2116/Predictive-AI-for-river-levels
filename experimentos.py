@@ -242,6 +242,28 @@ def experimento_base_desde_guri(tabla: pd.DataFrame, niveles: pd.DataFrame,
     return tabla.loc[tabla.index.isin(con_guri.index)].copy()
 
 
+def experimento_lluvia_futura_perfecta(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                                       fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Cota superior: agrega la lluvia REAL que cae entre t+1 y t+h, como si el pronóstico de lluvia fuera perfecto.
+
+    Usa datos del futuro a propósito: no sirve para pronosticar, solo mide cuánto podría ganar el modelo con un
+    buen pronóstico de lluvia (se divide en la primera semana y el resto del horizonte).
+    """
+    resultado = tabla.copy()
+    fechas = pd.date_range(resultado.index.min(), resultado["fecha_objetivo"].max(), freq="D")
+    acumulada = leer_lluvia(fechas).fillna(0.0).cumsum()
+    horizonte = (resultado["fecha_objetivo"] - resultado.index).dt.days
+    mitad = horizonte.clip(upper=7)
+    fecha_mitad = resultado.index + pd.to_timedelta(mitad.to_numpy(), unit="D")
+    for subcuenca in SUBCUENCAS_LLUVIA:
+        en_t = acumulada[subcuenca].reindex(resultado.index).to_numpy()
+        en_mitad = acumulada[subcuenca].reindex(fecha_mitad).to_numpy()
+        en_objetivo = acumulada[subcuenca].reindex(resultado["fecha_objetivo"]).to_numpy()
+        resultado[f"lluvia_futura_{subcuenca}_semana1"] = en_mitad - en_t
+        resultado[f"lluvia_futura_{subcuenca}_resto"] = en_objetivo - en_mitad
+    return resultado
+
+
 def experimento_base_indices_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
                                   fin_train: str | pd.Timestamp) -> pd.DataFrame:
     """Combina las variables base con los índices climáticos y las variables ERA5-Land."""
@@ -266,6 +288,7 @@ EXPERIMENTOS: dict[str, Callable[[pd.DataFrame, pd.DataFrame, str | pd.Timestamp
     "era5": experimento_era5,
     "glofas": experimento_glofas,
     "guri": experimento_guri,
+    "lluvia_futura_perfecta": experimento_lluvia_futura_perfecta,
     "base_desde_guri": experimento_base_desde_guri,
     "base_indices_era5": experimento_base_indices_era5,
     "todo": experimento_todo,
