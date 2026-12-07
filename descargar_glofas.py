@@ -103,9 +103,12 @@ def descargar_anio_glofas(
     ruta_tmp = carpeta_destino / f"glofas_{anio}.nc.tmp"
     solicitud = construir_solicitud_anual(anio)
     print(f"[Descargando] GloFAS {anio} -> {ruta_nc.name}...", flush=True)
-    cliente.retrieve(DATASET_GLOFAS, solicitud).download(str(ruta_tmp))
-    ruta_tmp.replace(ruta_nc)
-    ruta_lock.unlink()
+    # El .lock se borra también si el servidor rechaza la solicitud, para que otro proceso pueda pedir ese año
+    try:
+        cliente.retrieve(DATASET_GLOFAS, solicitud).download(str(ruta_tmp))
+        ruta_tmp.replace(ruta_nc)
+    finally:
+        ruta_lock.unlink()
     print(f"[OK] {ruta_nc.name} descargado.", flush=True)
     return ruta_nc
 
