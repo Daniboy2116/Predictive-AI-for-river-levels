@@ -92,11 +92,20 @@ def descargar_anio_glofas(
         print(f"[Omitido] {ruta_nc.name} ya existe.", flush=True)
         return ruta_nc
 
+    # El .lock deja que varios procesos recorran la misma lista sin pedir dos veces el mismo año
+    ruta_lock = carpeta_destino / f"glofas_{anio}.nc.lock"
+    try:
+        ruta_lock.open("x").close()
+    except FileExistsError:
+        print(f"[Omitido] {anio} lo está descargando otro proceso.", flush=True)
+        return ruta_nc
+
     ruta_tmp = carpeta_destino / f"glofas_{anio}.nc.tmp"
     solicitud = construir_solicitud_anual(anio)
     print(f"[Descargando] GloFAS {anio} -> {ruta_nc.name}...", flush=True)
     cliente.retrieve(DATASET_GLOFAS, solicitud).download(str(ruta_tmp))
     ruta_tmp.replace(ruta_nc)
+    ruta_lock.unlink()
     print(f"[OK] {ruta_nc.name} descargado.", flush=True)
     return ruta_nc
 
@@ -322,6 +331,11 @@ def parsear_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
         help=f"Año final a descargar/extraer (por defecto: {fin_defecto}).",
     )
     analizador.add_argument(
+        "--del-mas-reciente",
+        action="store_true",
+        help="Descarga del año más reciente al más antiguo.",
+    )
+    analizador.add_argument(
         "--solo-extraer",
         action="store_true",
         help="Omite la descarga EWDS y solo extrae los archivos .nc ya presentes.",
@@ -337,7 +351,10 @@ def main() -> None:
 
     if not args.solo_extraer:
         cliente = cdsapi.Client()
-        for anio in range(args.inicio, args.fin + 1):
+        anios = list(range(args.inicio, args.fin + 1))
+        if args.del_mas_reciente:
+            anios.reverse()
+        for anio in anios:
             descargar_anio_glofas(cliente, anio, CARPETA_GLOFAS)
 
     extraer_todos_los_anios(CARPETA_GLOFAS, args.inicio, args.fin, RUTA_SALIDA_CAUDALES)
