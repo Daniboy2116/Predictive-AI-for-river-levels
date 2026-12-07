@@ -2,15 +2,21 @@
 
 Ejecutar:  python -m pytest
 """
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+import pytest
 
+import src.preprocessing as preprocessing
 from src.configuracion import (
     ESTACIONES, FECHA_FIN_TRAIN, FECHA_FIN_VAL, HOJA_DATOS_SIMULADOS, HORIZONTE_PRINCIPAL, RUTA_DATOS_SIMULADOS,
+    SUBCUENCAS_LLUVIA,
 )
 from src.preprocessing import (
     ajustar_climatologias, cambio_a_nivel, cargar_datos, construir_tabla, corregir_cambios_de_referencia,
-    grupos_de_variables, imputar_huecos, inicio_bloque_continuo, leer_excel, leer_serie, nombres_variables, preparar_datos, preparar_ventanas, revisar_calidad,
+    grupos_de_variables, imputar_huecos, inicio_bloque_continuo, leer_era5, leer_excel, leer_serie,
+    nombres_variables, preparar_datos, preparar_ventanas, revisar_calidad,
 )
 from src.models.arima_model import calcular_anomalias, preparar_exogenas
 
@@ -91,7 +97,7 @@ def test_muestras_no_tocan_el_hueco_de_ayacucho():
     # (el objetivo es Ciudad Bolívar, que sí tiene datos: solo los orígenes con entradas faltantes se descartan)
     assert not ((origenes >= "2007-01-01") & (origenes < "2008-12-31")).any()
     assert (origenes == "2006-12-31").any() and (origenes == "2008-12-31").any()
-    assert origenes.min() == pd.Timestamp("1981-03-01")  # los 60 días de lluvia acumulada dejan fuera enero y febrero
+    assert origenes.min() == pd.Timestamp("1981-03-31")  # los 90 días de escorrentía ERA5-Land dejan fuera el inicio
     assert datos["tabla_futuro"].index.min() > pd.Timestamp("2025-01-01")
 
 
@@ -151,15 +157,20 @@ def test_escalador_ajustado_solo_con_train():
     assert np.allclose(datos["escalador"].mean_, datos["tabla_train"][datos["variables"]].mean())
 
 
-def test_104_variables_en_cuatro_grupos():
-    """7 cíclicas + 18 propias + 54 de las otras estaciones + 25 de lluvia = 104."""
+def test_144_variables_en_cinco_grupos():
+    """7 cíclicas + 18 propias + 54 de otras estaciones + 25 de lluvia + 40 de suelo = 144."""
     datos = preparar_datos(NIVELES, OBSERVADOS, "Ciudad_Bolivar", HORIZONTE_PRINCIPAL)
-    assert len(datos["variables"]) == 104
-    grupos = grupos_de_variables(datos["variables"], "Ciudad_Bolivar")
+    variables = datos["variables"]
+    assert len(variables) == 144
+    grupos = grupos_de_variables(variables, "Ciudad_Bolivar")
     assert len(grupos["ciclicas"]) == 7
     assert len(grupos["propias"]) == 18
     assert len(grupos["otras_estaciones"]) == 54
     assert len(grupos["lluvia"]) == 25
+    assert len(grupos["suelo"]) == 40
+    indices_lluvia = [i for i, col in enumerate(variables) if col.startswith("lluvia_")]
+    indices_era5 = [i for i, col in enumerate(variables) if col.startswith("era5_")]
+    assert min(indices_era5) == max(indices_lluvia) + 1
 
 
 def test_reconstruccion_del_nivel():
@@ -202,3 +213,96 @@ def test_pronostico_operativo_futuro():
         # Prueba sigue teniendo objetivo real en todas sus filas
         assert datos["tabla_test"]["nivel_objetivo"].notna().all()
         assert datos["tabla_test"]["fecha_objetivo"].max() == ultimo_dia
+
+
+def _escribir_era5_sintetico(ruta: Path, fechas: pd.DatetimeIndex, extra_post_corte: float = 0.0,
+                             fecha_corte: pd.Timestamp | None = None) -> None:
+    """Escribe un CSV ERA5-Land sintético y opcionalmente altera valores posteriores a `fecha_corte`."""
+    paso = np.arange(len(fechas), dtype=float)
+    columnas: dict[str, object] = {"Fecha": fechas}
+    despues = np.zeros(len(fechas), dtype=bool)
+    if fecha_corte is not None and extra_post_corte != 0.0:
+        despues = fechas > fecha_corte
+
+    for idx, subcuenca in enumerate(SUBCUENCAS_LLUVIA):
+        base = float(idx + 1)
+        swvl2 = 0.25 + 0.001 * paso * base
+        swvl3 = 0.30 + 0.002 * paso * base
+        swvl4 = 0.35 + 0.001 * paso
+        escorrentia = 1.0 * base + 0.01 * paso
+        evaporacion = -0.5 * base - 0.005 * paso
+
+        if despues.any():
+            swvl2 = np.where(despues, swvl2 + extra_post_corte, swvl2)
+            swvl3 = np.where(despues, swvl3 + extra_post_corte, swvl3)
+            swvl4 = np.where(despues, swvl4 + extra_post_corte, swvl4)
+            escorrentia = np.where(despues, escorrentia + extra_post_corte, escorrentia)
+            evaporacion = np.where(despues, evaporacion - extra_post_corte, evaporacion)
+
+        columnas[f"{subcuenca}_swvl1"] = 0.20 + 0.001 * paso
+        columnas[f"{subcuenca}_swvl2"] = swvl2
+        columnas[f"{subcuenca}_swvl3"] = swvl3
+        columnas[f"{subcuenca}_swvl4"] = swvl4
+        columnas[f"{subcuenca}_escorrentia"] = escorrentia
+        columnas[f"{subcuenca}_evaporacion"] = evaporacion
+
+    pd.DataFrame(columnas).to_csv(ruta, index=False)
+
+
+def test_construir_tabla_era5_sin_fuga_futura(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Modificar ERA5-Land después de t0 no altera ninguna fila de construir_tabla hasta t0."""
+    fechas = pd.date_range("2021-01-01", "2021-08-31", freq="D")
+    niveles_sub = NIVELES.loc[fechas].copy()
+    observados_sub = OBSERVADOS.loc[fechas].copy()
+    climatologias = ajustar_climatologias(NIVELES, OBSERVADOS)
+    t0 = pd.Timestamp("2021-06-30")
+
+    ruta_orig = tmp_path / "era5_orig.csv"
+    ruta_alt = tmp_path / "era5_alt.csv"
+    _escribir_era5_sintetico(ruta_orig, fechas)
+    _escribir_era5_sintetico(ruta_alt, fechas, extra_post_corte=50.0, fecha_corte=t0)
+
+    monkeypatch.setattr(preprocessing, "RUTA_ERA5", ruta_orig)
+    tabla_orig = construir_tabla(niveles_sub, observados_sub, climatologias, "Ciudad_Bolivar", HORIZONTE_PRINCIPAL)
+
+    monkeypatch.setattr(preprocessing, "RUTA_ERA5", ruta_alt)
+    tabla_alt = construir_tabla(niveles_sub, observados_sub, climatologias, "Ciudad_Bolivar", HORIZONTE_PRINCIPAL)
+
+    cols_era5 = [col for col in tabla_orig.columns if col.startswith("era5_")]
+    assert len(cols_era5) == 40
+    hasta_t0 = tabla_orig.index <= t0
+    pd.testing.assert_frame_equal(tabla_orig.loc[hasta_t0], tabla_alt.loc[hasta_t0])
+    assert not tabla_orig.loc[~hasta_t0, cols_era5].equals(tabla_alt.loc[~hasta_t0, cols_era5])
+
+
+def test_era5_propaga_hasta_10_dias_despues_del_ultimo_dato(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Si los niveles exceden ERA5-Land, se propaga hasta 10 días y los posteriores se descartan."""
+    fechas_niveles = pd.date_range("2021-01-01", "2021-06-20", freq="D")
+    ultima_era5 = pd.Timestamp("2021-06-05")
+    fechas_era5 = pd.date_range("2021-01-01", ultima_era5, freq="D")
+
+    ruta_era5 = tmp_path / "era5_corta.csv"
+    _escribir_era5_sintetico(ruta_era5, fechas_era5)
+    monkeypatch.setattr(preprocessing, "RUTA_ERA5", ruta_era5)
+
+    climatologias = ajustar_climatologias(NIVELES, OBSERVADOS)
+    tabla = construir_tabla(
+        NIVELES.loc[fechas_niveles],
+        OBSERVADOS.loc[fechas_niveles],
+        climatologias,
+        "Palua",
+        HORIZONTE_PRINCIPAL,
+    )
+    assert tabla.index.max() == ultima_era5 + pd.Timedelta(days=10)
+    cols_era5 = [col for col in tabla.columns if col.startswith("era5_")]
+    pd.testing.assert_series_equal(
+        tabla.loc[ultima_era5 + pd.Timedelta(days=10), cols_era5],
+        tabla.loc[ultima_era5, cols_era5],
+        check_names=False,
+    )
+
+
+def test_leer_era5_falla_si_falta_archivo(tmp_path: Path) -> None:
+    """leer_era5 lanza FileNotFoundError cuando el archivo no existe."""
+    with pytest.raises(FileNotFoundError):
+        leer_era5(tmp_path / "inexistente.csv")

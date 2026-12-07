@@ -9,13 +9,14 @@ import pandas as pd
 import pytest
 
 import experimentos
+import src.preprocessing as preprocessing
 from experimentos import (
     ANIOS_BLOQUES, EXPERIMENTOS, alinear_a_tabla, calcular_mae_cm,
     construir_variables_glofas, ejecutar_experimentos, leer_csv_diario,
     preparar_pliegue_bloques, preparar_split_validacion,
 )
 from src.configuracion import ESTACIONES, FECHA_FIN_TRAIN, FECHA_FIN_VAL, SEMILLA, SUBCUENCAS_LLUVIA
-from src.preprocessing import ajustar_climatologias, construir_tabla, nombres_variables
+from src.preprocessing import ajustar_climatologias, construir_tabla, leer_era5, nombres_variables
 
 
 def _crear_datos_sinteticos(inicio: str = "2006-01-01", fin: str = "2022-12-31") -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -116,6 +117,12 @@ def test_transformaciones_experimentos_y_anomalia_sin_fuga() -> None:
 
     tabla_base = EXPERIMENTOS["base"](tabla, niveles, fin_train)
     pd.testing.assert_frame_equal(tabla_base, tabla)
+
+    tabla_era5 = EXPERIMENTOS["era5"](tabla, niveles, fin_train)
+    pd.testing.assert_frame_equal(tabla_era5, tabla)
+
+    tabla_sin_era5 = EXPERIMENTOS["sin_era5"](tabla, niveles, fin_train)
+    assert not any(col.startswith("era5_") for col in tabla_sin_era5.columns)
 
     tabla_sin = EXPERIMENTOS["sin_lluvia"](tabla, niveles, fin_train)
     assert not any(col.startswith("lluvia_") for col in tabla_sin.columns)
@@ -300,23 +307,24 @@ def test_experimento_indices_anomalia_nino34_sin_fuga(tmp_path: Path, monkeypatc
 
 
 def test_experimento_era5_columnas_y_archivo_faltante(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """era5 exige el archivo CSV y calcula solo las variables esperadas sin NaN residuales."""
+    """La tabla base exige ERA5-Land, sin_era5 las quita y era5 es alias de base sin duplicar."""
     fechas = pd.date_range("2016-01-01", "2016-06-30", freq="D")
-    tabla = _crear_tabla_sintetica("2016-01-01", "2016-06-30")
-    niveles = pd.DataFrame({"Ayacucho": np.ones(len(fechas))}, index=fechas)
+    niveles, observados = _crear_datos_sinteticos("2016-01-01", "2016-06-30")
+    climatologias = ajustar_climatologias(niveles, observados, fin_train="2016-05-31")
 
-    monkeypatch.setattr(experimentos, "RUTA_ERA5", tmp_path / "no_existe_era5.csv")
+    monkeypatch.setattr(preprocessing, "RUTA_ERA5", tmp_path / "no_existe_era5.csv")
     with pytest.raises(FileNotFoundError):
-        EXPERIMENTOS["era5"](tabla, niveles, "2016-05-31")
+        construir_tabla(niveles, observados, climatologias, "Ciudad_Bolivar", 7)
 
     ruta_era5 = tmp_path / "era5.csv"
     _escribir_csv_era5(ruta_era5, fechas)
-    monkeypatch.setattr(experimentos, "RUTA_ERA5", ruta_era5)
+    monkeypatch.setattr(preprocessing, "RUTA_ERA5", ruta_era5)
 
-    res = EXPERIMENTOS["era5"](tabla, niveles, "2016-05-31")
-    assert not res.empty
+    tabla_base = construir_tabla(niveles, observados, climatologias, "Ciudad_Bolivar", 7)
+    res_era5 = EXPERIMENTOS["era5"](tabla_base, niveles, "2016-05-31")
+    pd.testing.assert_frame_equal(res_era5, tabla_base)
     for subcuenca in SUBCUENCAS_LLUVIA:
-        assert f"era5_{subcuenca}_swvl1" not in res.columns
+        assert f"era5_{subcuenca}_swvl1" not in res_era5.columns
         esperadas = [
             f"era5_{subcuenca}_swvl2",
             f"era5_{subcuenca}_swvl3",
@@ -328,8 +336,11 @@ def test_experimento_era5_columnas_y_archivo_faltante(tmp_path: Path, monkeypatc
             f"era5_{subcuenca}_evaporacion_suma_30",
         ]
         for col in esperadas:
-            assert col in res.columns
-            assert not res[col].isna().any()
+            assert col in res_era5.columns
+            assert not res_era5[col].isna().any()
+
+    res_sin_era5 = EXPERIMENTOS["sin_era5"](tabla_base, niveles, "2016-05-31")
+    assert not any(col.startswith("era5_") for col in res_sin_era5.columns)
 
 
 def test_experimento_glofas_sin_fuga_futura_y_archivo_faltante(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -371,8 +382,8 @@ def test_experimento_glofas_sin_fuga_futura_y_archivo_faltante(tmp_path: Path, m
 def test_experimentos_combinados_indices_era5_glofas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """base_indices_era5 y todo componen las fuentes nuevas dejando filas sin NaN."""
     fechas = pd.date_range("2016-01-01", "2016-06-30", freq="D")
-    tabla = _crear_tabla_sintetica("2016-01-01", "2016-06-30")
-    niveles = pd.DataFrame({"Ayacucho": np.ones(len(fechas))}, index=fechas)
+    niveles, observados = _crear_datos_sinteticos("2016-01-01", "2016-06-30")
+    climatologias = ajustar_climatologias(niveles, observados, fin_train="2016-05-31")
 
     ruta_indices = tmp_path / "indices.csv"
     ruta_era5 = tmp_path / "era5.csv"
@@ -382,9 +393,10 @@ def test_experimentos_combinados_indices_era5_glofas(tmp_path: Path, monkeypatch
     _escribir_csv_glofas(ruta_glofas, fechas)
 
     monkeypatch.setattr(experimentos, "RUTA_INDICES", ruta_indices)
-    monkeypatch.setattr(experimentos, "RUTA_ERA5", ruta_era5)
+    monkeypatch.setattr(preprocessing, "RUTA_ERA5", ruta_era5)
     monkeypatch.setattr(experimentos, "RUTA_GLOFAS", ruta_glofas)
 
+    tabla = construir_tabla(niveles, observados, climatologias, "Ciudad_Bolivar", 7)
     res_combo = EXPERIMENTOS["base_indices_era5"](tabla, niveles, "2016-05-31")
     assert any(col.startswith("indice_") for col in res_combo.columns)
     assert any(col.startswith("era5_") for col in res_combo.columns)

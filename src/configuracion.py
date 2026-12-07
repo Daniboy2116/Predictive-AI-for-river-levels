@@ -9,6 +9,7 @@ CARPETA_PROYECTO = Path(__file__).resolve().parent.parent
 # en 2020-2021). Ayacucho no tiene datos reales entre 2007-01-01 y 2008-11-30: ese hueco no se rellena.
 RUTA_DATOS = CARPETA_PROYECTO / "data" / "niveles_reales_1981_2025.csv"
 RUTA_LLUVIA = CARPETA_PROYECTO / "data" / "lluvia_subcuencas.csv"  # lo genera descargar_lluvia_gee.py
+RUTA_ERA5 = CARPETA_PROYECTO / "data" / "era5_land_subcuencas.csv"  # lo genera descargar_era5_land_gee.py
 RUTA_DATOS_SIMULADOS = CARPETA_PROYECTO / "data" / "datos_rios.xlsx"  # solo para probar el control de calidad
 HOJA_DATOS_SIMULADOS = "Niveles"
 COLUMNAS_EXCEL = {
@@ -76,6 +77,10 @@ VENTANAS_MEDIA_MOVIL = [7, 30]
 # Lluvia CHIRPS acumulada en los últimos N días por subcuenca (columnas de data/lluvia_subcuencas.csv)
 SUBCUENCAS_LLUVIA = ["Meta", "Guaviare", "Apure", "Ventuari", "Caroni"]
 VENTANAS_LLUVIA = [3, 7, 15, 30, 60]
+# Variables ERA5-Land por subcuenca (humedad del suelo, escorrentía y evaporación)
+VENTANAS_ERA5_ESCORRENTIA = [7, 30, 90]
+VENTANA_ERA5_EVAPORACION = 30
+VENTANA_ERA5_CAMBIO_SWVL3 = 7
 # Cajas aproximadas (lat mínima, lat máxima, lon mínima, lon máxima). Son rectángulos: incluyen algo de
 # terreno vecino. shortcut: media simple sin ponderar por latitud ni máscara de cuenca.
 CAJAS_SUBCUENCAS = {

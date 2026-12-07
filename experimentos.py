@@ -18,7 +18,7 @@ from src.configuracion import (
 )
 from src.preprocessing import (
     ajustar_climatologias, cambio_a_nivel, cargar_datos, construir_tabla,
-    leer_lluvia, nombres_variables,
+    construir_variables_era5, leer_lluvia, nombres_variables,
 )
 
 ANIOS_BLOQUES = list(range(2010, 2020))
@@ -29,14 +29,10 @@ RUTA_HISTORIAL = CARPETA_EXPERIMENTOS / "historial.csv"
 NOMBRES_MODELOS = ["Ridge", "LightGBM"]
 
 RUTA_INDICES = CARPETA_PROYECTO / "data" / "indices_climaticos.csv"
-RUTA_ERA5 = CARPETA_PROYECTO / "data" / "era5_land_subcuencas.csv"
 RUTA_GLOFAS = CARPETA_PROYECTO / "data" / "glofas_caudales.csv"
 
 COLUMNAS_INDICES_MENSUALES = ["nino34", "soi", "tna", "pdo"]
 COLUMNAS_INDICES_MJO = ["mjo_rmm1", "mjo_rmm2", "mjo_amplitud"]
-VENTANAS_ERA5_ESCORRENTIA = [7, 30, 90]
-VENTANA_ERA5_EVAPORACION = 30
-VENTANA_ERA5_CAMBIO_SWVL3 = 7
 REZAGOS_GLOFAS = [3, 7, 15]
 VENTANA_GLOFAS_CAMBIO = 7
 VENTANA_GLOFAS_MEDIA = 30
@@ -131,32 +127,6 @@ def alinear_a_tabla(datos_diarios: pd.DataFrame, indice_tabla: pd.DatetimeIndex)
     return datos_diarios.reindex(indice_tabla)
 
 
-def construir_variables_era5(datos_diarios: pd.DataFrame) -> pd.DataFrame:
-    """Calcula variables de suelo, escorrentía y evaporación ERA5-Land sin usar datos futuros."""
-    caracteristicas = {}
-    for subcuenca in SUBCUENCAS_LLUVIA:
-        swvl2 = datos_diarios[f"{subcuenca}_swvl2"]
-        swvl3 = datos_diarios[f"{subcuenca}_swvl3"]
-        swvl4 = datos_diarios[f"{subcuenca}_swvl4"]
-        escorrentia = datos_diarios[f"{subcuenca}_escorrentia"]
-        evaporacion = datos_diarios[f"{subcuenca}_evaporacion"]
-
-        caracteristicas[f"era5_{subcuenca}_swvl2"] = swvl2
-        caracteristicas[f"era5_{subcuenca}_swvl3"] = swvl3
-        caracteristicas[f"era5_{subcuenca}_swvl4"] = swvl4
-        caracteristicas[f"era5_{subcuenca}_swvl3_cambio_{VENTANA_ERA5_CAMBIO_SWVL3}"] = (
-            swvl3 - swvl3.shift(VENTANA_ERA5_CAMBIO_SWVL3)
-        )
-        for ventana in VENTANAS_ERA5_ESCORRENTIA:
-            caracteristicas[f"era5_{subcuenca}_escorrentia_suma_{ventana}"] = (
-                escorrentia.rolling(ventana).sum()
-            )
-        caracteristicas[f"era5_{subcuenca}_evaporacion_suma_{VENTANA_ERA5_EVAPORACION}"] = (
-            evaporacion.rolling(VENTANA_ERA5_EVAPORACION).sum()
-        )
-    return pd.DataFrame(caracteristicas, index=datos_diarios.index)
-
-
 def construir_variables_glofas(datos_diarios: pd.DataFrame) -> pd.DataFrame:
     """Calcula rezagos, cambio a 7 días y media móvil de 30 días para cada punto GloFAS."""
     caracteristicas = {}
@@ -215,14 +185,18 @@ def experimento_indices(tabla: pd.DataFrame, niveles: pd.DataFrame,
 
 def experimento_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
                      fin_train: str | pd.Timestamp) -> pd.DataFrame:
-    """Agrega variables diarias de humedad del suelo, escorrentía y evaporación ERA5-Land."""
-    resultado = tabla.copy()
-    datos = leer_csv_diario(RUTA_ERA5)
-    variables_era5 = construir_variables_era5(datos)
-    alineado = alinear_a_tabla(variables_era5, resultado.index)
-    resultado = pd.concat([resultado, alineado], axis=1)
-    resultado = resultado.dropna(subset=nombres_variables(resultado))
-    return resultado
+    """Alias sin cambios de base: ERA5-Land ya forma parte de la tabla de producción."""
+    return experimento_base(tabla, niveles, fin_train)
+
+
+def experimento_sin_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                         fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Elimina todas las columnas de suelo, escorrentía y evaporación ERA5-Land."""
+    columnas_era5 = []
+    for columna in tabla.columns:
+        if columna.startswith("era5_"):
+            columnas_era5.append(columna)
+    return tabla.drop(columns=columnas_era5).copy()
 
 
 def experimento_glofas(tabla: pd.DataFrame, niveles: pd.DataFrame,
@@ -254,6 +228,7 @@ def experimento_todo(tabla: pd.DataFrame, niveles: pd.DataFrame,
 EXPERIMENTOS: dict[str, Callable[[pd.DataFrame, pd.DataFrame, str | pd.Timestamp], pd.DataFrame]] = {
     "base": experimento_base,
     "sin_lluvia": experimento_sin_lluvia,
+    "sin_era5": experimento_sin_era5,
     "lluvia_larga": experimento_lluvia_larga,
     "lluvia_anomalia": experimento_lluvia_anomalia,
     "indices": experimento_indices,

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -6,10 +8,13 @@ from sklearn.preprocessing import StandardScaler
 from src.configuracion import (
     ARMONICOS_CALENDARIO, ARMONICOS_CLIMATOLOGIA, CAMBIOS_DE_REFERENCIA, CARPETA_ESCALADORES, ESTACIONES,
     FECHA_FIN_TRAIN, FECHA_FIN_VAL, INICIO_DATOS, MAXIMO_HUECO_INTERPOLADO, REZAGOS, RUTA_DATOS,
-    RUTA_LLUVIA, SUBCUENCAS_LLUVIA, VECINAS_CONTROL, VENTANAS_LLUVIA, VENTANAS_MEDIA_MOVIL, VENTANAS_TENDENCIA,
+    RUTA_ERA5, RUTA_LLUVIA, SUBCUENCAS_LLUVIA, VECINAS_CONTROL, VENTANA_ERA5_CAMBIO_SWVL3,
+    VENTANA_ERA5_EVAPORACION, VENTANAS_ERA5_ESCORRENTIA, VENTANAS_LLUVIA, VENTANAS_MEDIA_MOVIL,
+    VENTANAS_TENDENCIA,
 )
 
 COLUMNAS_META = ["fecha_objetivo", "nivel_actual", "nivel_objetivo", "cambio", "observado"]
+MAXIMO_RELLENO_ERA5 = 10
 
 
 def leer_serie(ruta=RUTA_DATOS, inicio=INICIO_DATOS) -> pd.DataFrame:
@@ -39,6 +44,59 @@ def leer_lluvia(fechas: pd.DatetimeIndex) -> pd.DataFrame:
     """Lluvia diaria (mm) por subcuenca, alineada a las fechas de los niveles (la genera descargar_lluvia_gee.py)."""
     lluvia = pd.read_csv(RUTA_LLUVIA, index_col="Fecha", parse_dates=True)
     return lluvia[SUBCUENCAS_LLUVIA].reindex(fechas)
+
+
+def leer_era5(ruta: Path | str | None = None) -> pd.DataFrame:
+    """Lee el CSV diario de ERA5-Land por subcuenca normalizado a frecuencia diaria."""
+    ruta_archivo = Path(RUTA_ERA5 if ruta is None else ruta)
+    if not ruta_archivo.exists():
+        raise FileNotFoundError(f"No se encontró el archivo ERA5-Land requerido: {ruta_archivo}")
+    datos = pd.read_csv(ruta_archivo, index_col="Fecha", parse_dates=["Fecha"])
+    datos = datos.sort_index()
+    duplicadas = datos.index.duplicated(keep="first")
+    if duplicadas.any():
+        datos = datos.loc[~duplicadas]
+    return datos.asfreq("D")
+
+
+def construir_variables_era5(datos_diarios: pd.DataFrame) -> pd.DataFrame:
+    """Calcula variables de suelo, escorrentía y evaporación ERA5-Land sin usar datos futuros."""
+    caracteristicas = {}
+    for subcuenca in SUBCUENCAS_LLUVIA:
+        swvl2 = datos_diarios[f"{subcuenca}_swvl2"]
+        swvl3 = datos_diarios[f"{subcuenca}_swvl3"]
+        swvl4 = datos_diarios[f"{subcuenca}_swvl4"]
+        escorrentia = datos_diarios[f"{subcuenca}_escorrentia"]
+        evaporacion = datos_diarios[f"{subcuenca}_evaporacion"]
+
+        caracteristicas[f"era5_{subcuenca}_swvl2"] = swvl2
+        caracteristicas[f"era5_{subcuenca}_swvl3"] = swvl3
+        caracteristicas[f"era5_{subcuenca}_swvl4"] = swvl4
+        caracteristicas[f"era5_{subcuenca}_swvl3_cambio_{VENTANA_ERA5_CAMBIO_SWVL3}"] = (
+            swvl3 - swvl3.shift(VENTANA_ERA5_CAMBIO_SWVL3)
+        )
+        for ventana in VENTANAS_ERA5_ESCORRENTIA:
+            caracteristicas[f"era5_{subcuenca}_escorrentia_suma_{ventana}"] = (
+                escorrentia.rolling(ventana).sum()
+            )
+        caracteristicas[f"era5_{subcuenca}_evaporacion_suma_{VENTANA_ERA5_EVAPORACION}"] = (
+            evaporacion.rolling(VENTANA_ERA5_EVAPORACION).sum()
+        )
+    return pd.DataFrame(caracteristicas, index=datos_diarios.index)
+
+
+def alinear_era5_a_fechas(variables_era5: pd.DataFrame, fechas: pd.DatetimeIndex) -> pd.DataFrame:
+    """Alinea variables ERA5-Land al día t (sin datos futuros) y propaga hasta 10 días tras el último dato."""
+    if len(fechas) == 0 or variables_era5.empty:
+        return variables_era5.reindex(fechas)
+    ultima_fecha_era5 = variables_era5.index.max()
+    if fechas.max() > ultima_fecha_era5:
+        rango_extendido = pd.date_range(variables_era5.index.min(), fechas.max(), freq="D")
+        variables_era5 = variables_era5.reindex(rango_extendido)
+        # ERA5-Land se publica con varios días de rezago; propagar hasta 10 días permite el pronóstico operativo.
+        mascara_extension = variables_era5.index >= ultima_fecha_era5
+        variables_era5.loc[mascara_extension] = variables_era5.loc[mascara_extension].ffill(limit=MAXIMO_RELLENO_ERA5)
+    return variables_era5.reindex(fechas)
 
 
 def detectar_cambios_de_referencia(niveles: pd.DataFrame, estacion: str, vecina: str, desfase: int,
@@ -203,6 +261,12 @@ def construir_tabla(niveles: pd.DataFrame, observados: pd.DataFrame, climatologi
         for ventana in VENTANAS_LLUVIA:
             tabla["lluvia_" + subcuenca + "_suma_" + str(ventana)] = lluvia[subcuenca].rolling(ventana).sum()
 
+    # Suelo, escorrentía y evaporación ERA5-Land alineadas al día t o anterior
+    variables_era5 = construir_variables_era5(leer_era5())
+    era5_alineado = alinear_era5_a_fechas(variables_era5, fechas)
+    for columna in era5_alineado.columns:
+        tabla[columna] = era5_alineado[columna]
+
     serie_objetivo = niveles[estacion_objetivo]
     observado_objetivo = observados[estacion_objetivo]
     tabla["fecha_objetivo"] = fechas_objetivo.to_numpy()
@@ -225,12 +289,15 @@ def nombres_variables(tabla: pd.DataFrame) -> list:
 
 
 def grupos_de_variables(variables: list, estacion_objetivo: str) -> dict:
-    grupos = {"ciclicas": [], "propias": [], "otras_estaciones": [], "lluvia": []}
+    """Agrupa las variables explicativas por fuente para el análisis de contribución."""
+    grupos = {"ciclicas": [], "propias": [], "otras_estaciones": [], "lluvia": [], "suelo": []}
     for variable in variables:
         if variable.startswith("calendario_") or variable.startswith("climatologia_"):
             grupos["ciclicas"].append(variable)
         elif variable.startswith("lluvia_"):
             grupos["lluvia"].append(variable)
+        elif variable.startswith("era5_"):
+            grupos["suelo"].append(variable)
         elif variable.startswith(estacion_objetivo + "_"):
             grupos["propias"].append(variable)
         else:
