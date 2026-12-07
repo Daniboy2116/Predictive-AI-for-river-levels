@@ -12,6 +12,13 @@ RUTA_PREDICCIONES_VALIDACION = CARPETA_SALIDA / "predicciones_validacion.csv"
 COLUMNAS_PREDICCIONES = ["Fecha", "Estacion", "Modelo", "Horizonte", "Real", "Prediccion", "Observado"]
 
 
+def leer_csv_con_fechas(ruta) -> pd.DataFrame:
+    """Lee un CSV de predicciones; `format="mixed"` tolera filas con la fecha con y sin hora."""
+    tabla = pd.read_csv(ruta)
+    tabla["Fecha"] = pd.to_datetime(tabla["Fecha"], format="mixed")
+    return tabla
+
+
 def calcular_metricas(y_real, y_pred) -> dict:
     y_real = np.asarray(y_real, dtype=float).ravel()
     y_pred = np.asarray(y_pred, dtype=float).ravel()
@@ -39,7 +46,7 @@ def armar_predicciones(tabla: pd.DataFrame, nivel_predicho, estacion: str, nombr
 def _reemplazar_en_csv(ruta, nuevas: pd.DataFrame) -> None:
     CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
     if ruta.exists():
-        anteriores = pd.read_csv(ruta, parse_dates=["Fecha"])
+        anteriores = leer_csv_con_fechas(ruta)
         claves_nuevas = nuevas[["Estacion", "Modelo"]].drop_duplicates()
         for _, clave in claves_nuevas.iterrows():
             mismas = (anteriores["Estacion"] == clave["Estacion"]) & (anteriores["Modelo"] == clave["Modelo"])
@@ -49,7 +56,7 @@ def _reemplazar_en_csv(ruta, nuevas: pd.DataFrame) -> None:
     nuevas = nuevas.sort_values(["Estacion", "Modelo", "Horizonte", "Fecha"])
     nuevas["Real"] = nuevas["Real"].round(4)
     nuevas["Prediccion"] = nuevas["Prediccion"].round(4)
-    nuevas.to_csv(ruta, index=False)
+    nuevas.to_csv(ruta, index=False, date_format="%Y-%m-%d")
 
 
 def guardar_metricas(estacion: str, nombre_modelo: str, metricas_por_horizonte: dict) -> None:
@@ -123,4 +130,4 @@ def cargar_predicciones(conjunto: str = "prueba") -> pd.DataFrame:
     ruta = RUTA_PREDICCIONES_VALIDACION if conjunto == "validacion" else RUTA_PREDICCIONES
     if not ruta.exists():
         return pd.DataFrame(columns=COLUMNAS_PREDICCIONES)
-    return pd.read_csv(ruta, parse_dates=["Fecha"])
+    return leer_csv_con_fechas(ruta)

@@ -4,15 +4,24 @@ import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 from src.configuracion import (
-    ARMONICOS_CALENDARIO, ARMONICOS_CLIMATOLOGIA, CAMBIOS_DE_REFERENCIA, CARPETA_ESCALADORES, COLUMNAS_EXCEL,
-    ESTACIONES, ESTACIONES_OBJETIVO, FECHA_FIN_TRAIN, FECHA_FIN_VAL, HOJA_DATOS, HORIZONTES, REZAGOS, RUTA_DATOS,
-    VECINAS_CONTROL, VENTANAS_MEDIA_MOVIL, VENTANAS_TENDENCIA,
+    ARMONICOS_CALENDARIO, ARMONICOS_CLIMATOLOGIA, CAMBIOS_DE_REFERENCIA, CARPETA_ESCALADORES, ESTACIONES,
+    FECHA_FIN_TRAIN, FECHA_FIN_VAL, INICIO_DATOS, MAXIMO_HUECO_INTERPOLADO, REZAGOS, RUTA_DATOS,
+    RUTA_LLUVIA, SUBCUENCAS_LLUVIA, VECINAS_CONTROL, VENTANAS_LLUVIA, VENTANAS_MEDIA_MOVIL, VENTANAS_TENDENCIA,
 )
 
 COLUMNAS_META = ["fecha_objetivo", "nivel_actual", "nivel_objetivo", "cambio", "observado"]
 
 
-def leer_excel(ruta=RUTA_DATOS, hoja=HOJA_DATOS, columnas=COLUMNAS_EXCEL) -> pd.DataFrame:
+def leer_serie(ruta=RUTA_DATOS, inicio=INICIO_DATOS) -> pd.DataFrame:
+    """Niveles diarios reales (m) desde `inicio`: una fila por día, NaN donde no hay dato."""
+    tabla = pd.read_csv(ruta, index_col="Fecha", parse_dates=True).sort_index()
+    tabla = tabla.asfreq("D").loc[inicio:]
+    tabla = tabla.loc[:tabla.last_valid_index()]
+    return tabla[ESTACIONES]
+
+
+def leer_excel(ruta, hoja, columnas) -> pd.DataFrame:
+    """Lee un Excel ancho con columna Fecha (se usa con los datos simulados de las pruebas)."""
     tabla = pd.read_excel(ruta, sheet_name=hoja, usecols=["Fecha"] + list(columnas))
     tabla = tabla.rename(columns=columnas)
     tabla["Fecha"] = pd.to_datetime(tabla["Fecha"])
@@ -24,6 +33,12 @@ def leer_excel(ruta=RUTA_DATOS, hoja=HOJA_DATOS, columnas=COLUMNAS_EXCEL) -> pd.
     tabla = tabla.asfreq("D")
     tabla = tabla.loc[:tabla.last_valid_index()]
     return tabla[ESTACIONES]
+
+
+def leer_lluvia(fechas: pd.DatetimeIndex) -> pd.DataFrame:
+    """Lluvia diaria (mm) por subcuenca, alineada a las fechas de los niveles (la genera descargar_lluvia_gee.py)."""
+    lluvia = pd.read_csv(RUTA_LLUVIA, index_col="Fecha", parse_dates=True)
+    return lluvia[SUBCUENCAS_LLUVIA].reindex(fechas)
 
 
 def detectar_cambios_de_referencia(niveles: pd.DataFrame, estacion: str, vecina: str, desfase: int,
@@ -92,16 +107,31 @@ def corregir_cambios_de_referencia(niveles: pd.DataFrame, cambios: list) -> pd.D
 
 
 def imputar_huecos(niveles: pd.DataFrame) -> tuple:
+    """Interpola los huecos cortos; los de más de MAXIMO_HUECO_INTERPOLADO días se dejan en NaN."""
     observados = niveles.notna()
-    imputados = niveles.interpolate(method="time", limit_direction="both")
+    imputados = niveles.copy()
+    for estacion in niveles.columns:
+        serie = niveles[estacion]
+        vacio = serie.isna()
+        largo_del_hueco = vacio.groupby((~vacio).cumsum()).transform("sum")
+        interpolada = serie.interpolate(method="time", limit_area="inside")
+        imputados[estacion] = interpolada.where(~(vacio & (largo_del_hueco > MAXIMO_HUECO_INTERPOLADO)))
     return imputados, observados
 
 
-def cargar_datos(ruta=RUTA_DATOS, hoja=HOJA_DATOS, columnas=COLUMNAS_EXCEL) -> tuple:
-    crudos = leer_excel(ruta, hoja, columnas)
+def cargar_datos(ruta=RUTA_DATOS, inicio=INICIO_DATOS) -> tuple:
+    crudos = leer_serie(ruta, inicio)
     corregidos = corregir_cambios_de_referencia(crudos, CAMBIOS_DE_REFERENCIA)
     niveles, observados = imputar_huecos(corregidos)
     return niveles, observados
+
+
+def inicio_bloque_continuo(niveles: pd.DataFrame) -> pd.Timestamp:
+    """Primer día desde el que las cuatro estaciones no tienen huecos (los modelos de serie continua parten de aquí)."""
+    con_hueco = niveles.index[niveles.isna().any(axis=1)]
+    if len(con_hueco) == 0:
+        return niveles.index[0]
+    return con_hueco[-1] + pd.Timedelta(days=1)
 
 
 def variables_calendario(fechas: pd.DatetimeIndex, armonicos: int) -> pd.DataFrame:
@@ -142,7 +172,7 @@ def construir_tabla(niveles: pd.DataFrame, observados: pd.DataFrame, climatologi
                     estacion_objetivo: str, horizonte: int) -> pd.DataFrame:
     fechas = niveles.index
     fechas_objetivo = fechas + pd.Timedelta(days=horizonte)
-    tabla = pd.DataFrame(index=fechas)
+    tabla = {}  # se arma como dict y se convierte una vez al final (evita fragmentar el DataFrame)
 
     calendario = variables_calendario(fechas_objetivo, ARMONICOS_CALENDARIO)
     for columna in calendario.columns:
@@ -163,14 +193,21 @@ def construir_tabla(niveles: pd.DataFrame, observados: pd.DataFrame, climatologi
         climatologia_estacion = evaluar_climatologia(climatologias[estacion], fechas)
         tabla[estacion + "_anomalia"] = serie - climatologia_estacion
 
+    # Lluvia acumulada hasta el día t (solo pasado, sin fuga de información)
+    lluvia = leer_lluvia(fechas)
+    for subcuenca in SUBCUENCAS_LLUVIA:
+        for ventana in VENTANAS_LLUVIA:
+            tabla["lluvia_" + subcuenca + "_suma_" + str(ventana)] = lluvia[subcuenca].rolling(ventana).sum()
+
     serie_objetivo = niveles[estacion_objetivo]
     observado_objetivo = observados[estacion_objetivo]
-    tabla["fecha_objetivo"] = fechas_objetivo
+    tabla["fecha_objetivo"] = fechas_objetivo.to_numpy()
     tabla["nivel_actual"] = serie_objetivo
     tabla["nivel_objetivo"] = serie_objetivo.shift(-horizonte)
     tabla["cambio"] = tabla["nivel_objetivo"] - tabla["nivel_actual"]
     tabla["observado"] = observado_objetivo & observado_objetivo.shift(-horizonte, fill_value=False)
 
+    tabla = pd.DataFrame(tabla, index=fechas)
     tabla = tabla.dropna(subset=nombres_variables(tabla))
     return tabla
 
@@ -184,10 +221,12 @@ def nombres_variables(tabla: pd.DataFrame) -> list:
 
 
 def grupos_de_variables(variables: list, estacion_objetivo: str) -> dict:
-    grupos = {"ciclicas": [], "propias": [], "otras_estaciones": []}
+    grupos = {"ciclicas": [], "propias": [], "otras_estaciones": [], "lluvia": []}
     for variable in variables:
         if variable.startswith("calendario_") or variable.startswith("climatologia_"):
             grupos["ciclicas"].append(variable)
+        elif variable.startswith("lluvia_"):
+            grupos["lluvia"].append(variable)
         elif variable.startswith(estacion_objetivo + "_"):
             grupos["propias"].append(variable)
         else:
@@ -211,9 +250,9 @@ def preparar_datos(niveles: pd.DataFrame, observados: pd.DataFrame, estacion_obj
     climatologias = ajustar_climatologias(niveles, observados)
     tabla = construir_tabla(niveles, observados, climatologias, estacion_objetivo, horizonte)
     variables = nombres_variables(tabla)
-    sin_objetivo = tabla["nivel_objetivo"].isna()
-    tabla_futuro = tabla[sin_objetivo]
-    tabla_train, tabla_val, tabla_test = dividir_por_fecha(tabla[~sin_objetivo])
+    # El pronóstico operativo son los días cuyo objetivo cae después del último dato; los que apuntan a un hueco se descartan
+    tabla_futuro = tabla[tabla["fecha_objetivo"] > niveles.index.max()]
+    tabla_train, tabla_val, tabla_test = dividir_por_fecha(tabla[tabla["nivel_objetivo"].notna()])
 
     escalador = StandardScaler()
     escalador.fit(tabla_train[variables])
@@ -272,8 +311,10 @@ def preparar_ventanas(niveles: pd.DataFrame, observados: pd.DataFrame, estacion_
 
     fecha_mas_lejana = origenes + pd.Timedelta(days=maximo_horizonte)
     fecha_mas_cercana = origenes + pd.Timedelta(days=1)
-    en_train = np.asarray(fecha_mas_lejana <= fin_train)
-    en_val = np.asarray((fecha_mas_cercana > fin_train) & (fecha_mas_lejana <= fin_val))
+    # Las ventanas o los objetivos que tocan un hueco (NaN) no se usan para entrenar ni validar
+    completa = ~np.isnan(ventanas).any(axis=(1, 2)) & ~np.isnan(cambios).any(axis=1)
+    en_train = np.asarray(fecha_mas_lejana <= fin_train) & completa
+    en_val = np.asarray((fecha_mas_cercana > fin_train) & (fecha_mas_lejana <= fin_val)) & completa
 
     escalador_objetivo = StandardScaler()
     escalador_objetivo.fit(cambios[en_train])
@@ -294,143 +335,3 @@ def preparar_ventanas(niveles: pd.DataFrame, observados: pd.DataFrame, estacion_
 
 def cambio_a_nivel(nivel_actual, cambio_predicho) -> np.ndarray:
     return np.asarray(nivel_actual, dtype=float) + np.asarray(cambio_predicho, dtype=float)
-
-
-def preparar_datos_backtest(
-    niveles: pd.DataFrame,
-    observados: pd.DataFrame,
-    estacion_objetivo: str,
-    inicio_holdout: pd.Timestamp,
-    horizonte: int,
-) -> dict:
-    """Prepara variables tabulares para backtesting ajustando climatología y escalador solo con train."""
-    corte_train = pd.Timestamp(inicio_holdout)
-    dia_en_train = niveles.index < corte_train
-
-    # Ajustar climatología SOLO con datos estrictamente anteriores a inicio_holdout
-    climatologias = {}
-    for est in ESTACIONES:
-        usar = dia_en_train & observados[est].to_numpy()
-        matriz = variables_calendario(niveles.index[usar], ARMONICOS_CLIMATOLOGIA).to_numpy()
-        matriz = np.column_stack([np.ones(len(matriz)), matriz])
-        coefs, _, _, _ = np.linalg.lstsq(matriz, niveles[est].to_numpy()[usar], rcond=None)
-        climatologias[est] = coefs
-
-    tabla = construir_tabla(niveles, observados, climatologias, estacion_objetivo, horizonte)
-    variables = nombres_variables(tabla)
-
-    sin_objetivo = tabla["nivel_objetivo"].isna()
-    tabla_con_obj = tabla[~sin_objetivo]
-    tabla_train = tabla_con_obj[tabla_con_obj["fecha_objetivo"] < corte_train]
-    tabla_holdout = tabla_con_obj[tabla_con_obj["fecha_objetivo"] >= corte_train]
-
-    escalador = StandardScaler()
-    escalador.fit(tabla_train[variables])
-
-    x_train = pd.DataFrame(escalador.transform(tabla_train[variables]), index=tabla_train.index, columns=variables)
-    x_holdout = pd.DataFrame(escalador.transform(tabla_holdout[variables]), index=tabla_holdout.index, columns=variables)
-
-    return {
-        "estacion": estacion_objetivo,
-        "horizonte": horizonte,
-        "variables": variables,
-        "climatologias": climatologias,
-        "escalador": escalador,
-        "tabla_train": tabla_train,
-        "tabla_holdout": tabla_holdout,
-        "tabla_completa": tabla,
-        "x_train": x_train,
-        "y_train": tabla_train["cambio"],
-        "x_holdout": x_holdout,
-        "y_holdout": tabla_holdout["cambio"],
-    }
-
-
-def preparar_ventanas_backtest(
-    niveles: pd.DataFrame,
-    observados: pd.DataFrame,
-    estacion_objetivo: str,
-    longitud_ventana: int,
-    inicio_holdout: pd.Timestamp,
-    maximo_horizonte: int,
-) -> dict:
-    """Prepara tensores de ventanas para redes neuronales garantizando cero fuga del holdout."""
-    corte_train = pd.Timestamp(inicio_holdout)
-    dia_en_train = niveles.index < corte_train
-
-    climatologias = {}
-    for est in ESTACIONES:
-        usar = dia_en_train & observados[est].to_numpy()
-        matriz = variables_calendario(niveles.index[usar], ARMONICOS_CLIMATOLOGIA).to_numpy()
-        matriz = np.column_stack([np.ones(len(matriz)), matriz])
-        coefs, _, _, _ = np.linalg.lstsq(matriz, niveles[est].to_numpy()[usar], rcond=None)
-        climatologias[est] = coefs
-
-    canales = pd.DataFrame(index=niveles.index)
-    for estacion in ESTACIONES:
-        canales[estacion + "_nivel"] = niveles[estacion]
-        climatologia = evaluar_climatologia(climatologias[estacion], niveles.index)
-        canales[estacion + "_anomalia"] = niveles[estacion] - climatologia
-    calendario = variables_calendario(niveles.index, 1)
-    canales["sen_1"] = calendario["sen_1"]
-    canales["cos_1"] = calendario["cos_1"]
-
-    escalador_canales = StandardScaler()
-    escalador_canales.fit(canales.loc[dia_en_train])
-    canales_escalados = escalador_canales.transform(canales).astype(np.float32)
-
-    ventanas = np.lib.stride_tricks.sliding_window_view(canales_escalados, longitud_ventana, axis=0)
-    ventanas = np.ascontiguousarray(ventanas.transpose(0, 2, 1))
-    origenes = niveles.index[longitud_ventana - 1:]
-
-    serie_objetivo = niveles[estacion_objetivo]
-    cambios = pd.DataFrame(index=niveles.index)
-    for paso in range(1, maximo_horizonte + 1):
-        cambios[paso] = serie_objetivo.shift(-paso) - serie_objetivo
-    cambios = cambios.loc[origenes].to_numpy()
-
-    fecha_mas_lejana = origenes + pd.Timedelta(days=maximo_horizonte)
-    fecha_mas_cercana = origenes + pd.Timedelta(days=1)
-    en_train = np.asarray(fecha_mas_lejana < corte_train)
-    en_holdout = np.asarray(fecha_mas_cercana >= corte_train)
-
-    escalador_objetivo = StandardScaler()
-    escalador_objetivo.fit(cambios[en_train])
-    cambios_escalados = escalador_objetivo.transform(cambios).astype(np.float32)
-
-    return {
-        "ventanas": ventanas,
-        "origenes": origenes,
-        "cambios_escalados": cambios_escalados,
-        "escalador_objetivo": escalador_objetivo,
-        "escalador_canales": escalador_canales,
-        "en_train": en_train,
-        "en_holdout": en_holdout,
-        "canales": list(canales.columns),
-        "climatologias": climatologias,
-    }
-
-
-if __name__ == "__main__":
-    crudos = leer_excel()
-    print("Datos crudos:", crudos.shape, "| NaN por estación:", crudos.isna().sum().to_dict())
-    print("\nSaltos detectados (control de calidad):")
-    print(revisar_calidad(crudos).to_string(index=False))
-
-    niveles, observados = cargar_datos()
-    print("\nNaN restantes tras imputar:", int(niveles.isna().sum().sum()))
-
-    for estacion in ESTACIONES_OBJETIVO:
-        for horizonte in HORIZONTES:
-            datos = preparar_datos(niveles, observados, estacion, horizonte)
-            assert datos["tabla_train"]["fecha_objetivo"].max() < datos["tabla_val"]["fecha_objetivo"].min()
-            assert datos["tabla_val"]["fecha_objetivo"].max() < datos["tabla_test"]["fecha_objetivo"].min()
-            print(
-                estacion.ljust(15), "h =", str(horizonte).rjust(2),
-                "| variables =", len(datos["variables"]),
-                "| train =", len(datos["y_train"]),
-                "val =", len(datos["y_val"]),
-                "test =", len(datos["y_test"]),
-                "(observados:", str(int(datos["tabla_test"]["observado"].sum())) + ")",
-            )
-    print("Preprocesamiento validado correctamente.")

@@ -6,7 +6,7 @@ from prophet import Prophet
 from timesfm import ForecastConfig
 from timesfm.timesfm_2p5.timesfm_2p5_torch import TimesFM_2p5_200M_torch
 
-from src.configuracion import ESTACIONES, ESTACIONES_OBJETIVO, HORIZONTES
+from src.configuracion import ESTACIONES, ESTACIONES_OBJETIVO, HORIZONTE_MAXIMO, HORIZONTES
 from src.evaluate import armar_predicciones, evaluar_y_guardar
 from src.preprocessing import cargar_datos, preparar_datos
 
@@ -21,7 +21,7 @@ for _estacion in ESTACIONES:
     REGRESORES_PROPHET.append(_estacion + "_tendencia_7")
 
 LONGITUD_CONTEXTO_TIMESFM = 128
-MAXIMO_HORIZONTE_TIMESFM = 15
+MAXIMO_HORIZONTE_TIMESFM = HORIZONTE_MAXIMO
 REPOSITORIO_TIMESFM = "google/timesfm-2.5-200m-pytorch"
 
 
@@ -59,7 +59,7 @@ def ejecutar_prophet(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
             modelo.add_regressor(regresor)
 
         # === Entrenamiento ===
-        # [JUSTIFICACIÓN]: se entrena exclusivamente con datos de train (2009-2016).
+        # [JUSTIFICACIÓN]: se entrena exclusivamente con datos de train (hasta FECHA_FIN_TRAIN).
         modelo.fit(entrenamiento)
 
         # === Evaluación ===

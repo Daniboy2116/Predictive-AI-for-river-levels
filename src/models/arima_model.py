@@ -18,6 +18,7 @@ from src.preprocessing import (
     ajustar_climatologias,
     cargar_datos,
     evaluar_climatologia,
+    inicio_bloque_continuo,
     preparar_datos,
 )
 
@@ -101,7 +102,9 @@ def generar_pronosticos_dinamicos(
 def ejecutar_sarimax(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: str) -> dict:
     # === Preparación de datos ===
     climatologias = ajustar_climatologias(niveles, observados)
-    anomalias = calcular_anomalias(niveles, climatologias)
+    # [JUSTIFICACIÓN]: SARIMAX necesita una serie continua, así que parte del último hueco largo de datos
+    # (en el rango completo, el de Ayacucho 2007-2008); la climatología sí usa todo el rango.
+    anomalias = calcular_anomalias(niveles, climatologias).loc[inicio_bloque_continuo(niveles):]
     exogenas, exogenas_extendidas = preparar_exogenas(anomalias, estacion, REZAGO_EXOGENAS)
     
     # Las exógenas ya están recortadas al primer día disponible tras el
@@ -119,7 +122,7 @@ def ejecutar_sarimax(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
 
     # === Definición del modelo ===
     mejor_orden = seleccionar_orden_arima(anomalia_objetivo[en_train], exogenas[en_train], d_estimado=d_estimado)
-    print(f"{estacion.ljust(15)} orden AutoARIMA elegido: {mejor_orden}")
+    print(f"{estacion.ljust(15)} orden SARIMAX elegido: {mejor_orden}")
     modelo = SARIMAX(anomalia_objetivo[en_train], exog=exogenas[en_train], order=mejor_orden, trend="n")
 
     # === Entrenamiento ===
@@ -157,18 +160,14 @@ def ejecutar_sarimax(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
             fechas_obj = pd.DatetimeIndex(tabla["fecha_objetivo"])
             nivel_pred = evaluar_climatologia(climatologias[estacion], fechas_obj) + anomalia_pred
             
-            res = armar_predicciones(tabla, nivel_pred, estacion, "AutoARIMA", horizonte)
+            res = armar_predicciones(tabla, nivel_pred, estacion, "SARIMAX", horizonte)
 
             if conjunto == "val":
                 predicciones_val.append(res)
             else:
                 predicciones_test.append(res)
 
-    evaluar_y_guardar(estacion, "AutoARIMA", pd.concat(predicciones_val), pd.concat(predicciones_test))
-    
-    val_sari = [r.assign(Modelo="SARIMAX") for r in predicciones_val]
-    test_sari = [r.assign(Modelo="SARIMAX") for r in predicciones_test]
-    return evaluar_y_guardar(estacion, "SARIMAX", pd.concat(val_sari), pd.concat(test_sari))
+    return evaluar_y_guardar(estacion, "SARIMAX", pd.concat(predicciones_val), pd.concat(predicciones_test))
 
 
 def ejecutar() -> None:

@@ -6,12 +6,12 @@ import pandas as pd
 import torch
 from torch import nn
 
-from src.configuracion import ESTACIONES_OBJETIVO, HORIZONTES, SEMILLA
+from src.configuracion import ESTACIONES_OBJETIVO, HORIZONTE_MAXIMO, HORIZONTES, SEMILLA
 from src.evaluate import armar_predicciones, evaluar_y_guardar
 from src.preprocessing import cambio_a_nivel, cargar_datos, preparar_datos, preparar_ventanas
 
 LONGITUD_VENTANA = 60
-MAXIMO_HORIZONTE = 15
+MAXIMO_HORIZONTE = HORIZONTE_MAXIMO
 EPOCAS_MAXIMAS = 150
 TAMANO_LOTE = 64
 TASA_APRENDIZAJE = 0.001

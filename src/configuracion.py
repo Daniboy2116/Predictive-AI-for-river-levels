@@ -1,26 +1,37 @@
-"""Configuración central del proyecto: rutas, estaciones, horizontes y fechas de corte."""
+"""Configuración central del proyecto: rutas, estaciones, horizontes, rango de entrenamiento y fechas de corte."""
+import os
 from pathlib import Path
-import pandas as pd
-import numpy as np
 
 CARPETA_PROYECTO = Path(__file__).resolve().parent.parent
-# Serie auditada (data/auditoria/INFORME_AUDITORIA.md): hojas por estación de "DATOS RIO ORINOCO.xlsx",
-# sin imputados ni días aberrantes. No se usa la hoja "Entrenar" (Ciudad Bolívar corrida un día en 2020-2021).
-# Empieza en 2009 porque Ayacucho no tiene datos reales entre 2007-01-01 y 2008-11-30.
-RUTA_DATOS = CARPETA_PROYECTO / "data" / "niveles_reales.xlsx"
-HOJA_DATOS = "Niveles"
+
+# Serie auditada (data/auditoria/INFORME_AUDITORIA.md) sin imputados ni días aberrantes: 1981-01-01 a 2025-02-24.
+# La construye data/auditoria/scripts/08_serie_completa.py. No se usa la hoja "Entrenar" (Ciudad Bolívar corrida un día
+# en 2020-2021). Ayacucho no tiene datos reales entre 2007-01-01 y 2008-11-30: ese hueco no se rellena.
+RUTA_DATOS = CARPETA_PROYECTO / "data" / "niveles_reales_1981_2025.csv"
+RUTA_LLUVIA = CARPETA_PROYECTO / "data" / "lluvia_subcuencas.csv"  # lo genera descargar_lluvia_gee.py
+RUTA_DATOS_SIMULADOS = CARPETA_PROYECTO / "data" / "datos_rios.xlsx"  # solo para probar el control de calidad
+HOJA_DATOS_SIMULADOS = "Niveles"
 COLUMNAS_EXCEL = {
     "Ayacucho": "Ayacucho",
     "Caicara": "Caicara",
     "Ciudad_Bolivar": "Ciudad_Bolivar",
     "Palua": "Palua",
 }
-RUTA_DATOS_SIMULADOS = CARPETA_PROYECTO / "data" / "datos_rios.xlsx"
-HOJA_DATOS_SIMULADOS = "Niveles"
-CARPETA_SALIDA = CARPETA_PROYECTO / "outputs"
+
+# Desde qué fecha se entrena. "completo" aprovecha 1981-2008 (mejor en la prueba: ver experimento del 2026-10-29);
+# "reciente" usa solo el bloque continuo 2009-2025. La prueba (2020-2025) es la misma en ambos.
+RANGOS_ENTRENAMIENTO = {
+    "completo": {"inicio": "1981-01-01", "descripcion": "1981-2025 (salta el hueco de Ayacucho 2007-2008)"},
+    "reciente": {"inicio": "2009-01-01", "descripcion": "2009-2025"},
+}
+RANGO = os.environ.get("RANGO_ENTRENAMIENTO", "completo")
+if RANGO not in RANGOS_ENTRENAMIENTO:
+    raise ValueError("RANGO_ENTRENAMIENTO debe ser uno de " + str(list(RANGOS_ENTRENAMIENTO)))
+INICIO_DATOS = RANGOS_ENTRENAMIENTO[RANGO]["inicio"]
+
+CARPETA_BASE_SALIDA = CARPETA_PROYECTO / "outputs"
+CARPETA_SALIDA = CARPETA_BASE_SALIDA / RANGO  # resultados de cada rango por separado
 CARPETA_ESCALADORES = CARPETA_SALIDA / "escaladores"
-CARPETA_MODELOS = CARPETA_SALIDA / "modelos"
-ARCHIVO_METADATOS_MODELOS = CARPETA_MODELOS / "metadata.json"
 
 ESTACIONES = ["Ayacucho", "Caicara", "Ciudad_Bolivar", "Palua"]
 ESTACIONES_OBJETIVO = ["Ciudad_Bolivar", "Palua"]
@@ -46,29 +57,36 @@ VECINAS_CONTROL = {
 }
 
 SEMILLA = 42
-HORIZONTE_PRINCIPAL = 15
-HORIZONTE_MAXIMO = 15
+HORIZONTE_PRINCIPAL = 14
+HORIZONTE_MAXIMO = 14
 HORIZONTES = list(range(1, HORIZONTE_MAXIMO + 1))
-HORIZONTES_RESUMEN = [1, 3, 5, 7, 10, 15]
+HORIZONTES_RESUMEN = [1, 3, 5, 7, 10, 14]
 
 FECHA_FIN_TRAIN = "2016-12-31"
 FECHA_FIN_VAL = "2019-12-31"
+
+# Huecos de más de estos días no se interpolan (el de Ayacucho 2007-2008 dura 700): las muestras que los toquen se descartan
+MAXIMO_HUECO_INTERPOLADO = 30
 
 ARMONICOS_CALENDARIO = 3
 ARMONICOS_CLIMATOLOGIA = 2
 REZAGOS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30]
 VENTANAS_TENDENCIA = [1, 3, 7, 15, 30]
 VENTANAS_MEDIA_MOVIL = [7, 30]
-
-# --------------------------------------------------------------------------
-# Configuración del Backtesting Interactivo
-# --------------------------------------------------------------------------
-PORCENTAJE_TRAIN_BACKTEST = 0.70
-PORCENTAJE_VALIDACION_BACKTEST = 0.15
-PORCENTAJE_PRUEBA_BACKTEST = 0.15
-HORIZONTE_BACKTEST = 14
-LOOKBACKS_BACKTEST = [30, 60, 90]
-MODO_PARTICION_BACKTEST = "porcentaje"  # El simulador usa estrictamente 70/15/15.
+# Lluvia CHIRPS acumulada en los últimos N días por subcuenca (columnas de data/lluvia_subcuencas.csv)
+SUBCUENCAS_LLUVIA = ["Meta", "Guaviare", "Apure", "Ventuari", "Caroni"]
+VENTANAS_LLUVIA = [3, 7, 15, 30, 60]
+# Cajas aproximadas (lat mínima, lat máxima, lon mínima, lon máxima). Son rectángulos: incluyen algo de
+# terreno vecino. shortcut: media simple sin ponderar por latitud ni máscara de cuenca.
+CAJAS_SUBCUENCAS = {
+    "Meta": (3.0, 6.5, -74.5, -67.5),
+    "Guaviare": (1.0, 4.5, -75.5, -67.5),
+    "Apure": (6.5, 10.0, -72.5, -66.5),
+    "Ventuari": (3.5, 6.0, -67.5, -64.5),
+    "Caroni": (4.5, 8.5, -64.5, -60.5),
+}
+PRIMER_ANIO_LLUVIA = 1981
+ULTIMO_ANIO_LLUVIA = 2025
 
 TEMPORADAS_HIDROLOGICAS = [
     {
@@ -100,69 +118,3 @@ TEMPORADAS_HIDROLOGICAS = [
         "descripcion": "Periodo de inicio de descenso hacia los niveles de estiaje.",
     },
 ]
-
-
-def calcular_corte_holdout(
-    fechas: pd.DatetimeIndex,
-    porcentaje_train: float = PORCENTAJE_TRAIN_BACKTEST,
-) -> pd.Timestamp:
-    """Calcula un corte cronológico simple para compatibilidad con utilidades antiguas."""
-    fechas_ordenadas = pd.DatetimeIndex(fechas).sort_values().drop_duplicates()
-    if len(fechas_ordenadas) == 0:
-        raise ValueError("El índice de fechas está vacío.")
-    indice_corte = int(len(fechas_ordenadas) * porcentaje_train)
-    indice_corte = min(max(1, indice_corte), len(fechas_ordenadas) - 1)
-    return fechas_ordenadas[indice_corte]
-
-
-def calcular_cortes_backtest(
-    fechas: pd.DatetimeIndex,
-    porcentaje_train: float = PORCENTAJE_TRAIN_BACKTEST,
-    porcentaje_validacion: float = PORCENTAJE_VALIDACION_BACKTEST,
-    porcentaje_prueba: float = PORCENTAJE_PRUEBA_BACKTEST,
-) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """Calcula los inicios de validación y prueba con una partición cronológica 70/15/15."""
-    suma_porcentajes = porcentaje_train + porcentaje_validacion + porcentaje_prueba
-    if not np.isclose(suma_porcentajes, 1.0):
-        raise ValueError("Los porcentajes de train, validación y prueba deben sumar 1.")
-
-    fechas_ordenadas = pd.DatetimeIndex(fechas).sort_values().drop_duplicates()
-    if len(fechas_ordenadas) < 3:
-        raise ValueError("Se necesitan al menos tres fechas para crear la partición 70/15/15.")
-
-    indice_validacion = max(1, int(len(fechas_ordenadas) * porcentaje_train))
-    indice_prueba = max(
-        indice_validacion + 1,
-        int(len(fechas_ordenadas) * (porcentaje_train + porcentaje_validacion)),
-    )
-    indice_prueba = min(indice_prueba, len(fechas_ordenadas) - 1)
-    return fechas_ordenadas[indice_validacion], fechas_ordenadas[indice_prueba]
-
-
-def obtener_rangos_particion(
-    niveles: pd.DataFrame,
-    observados: pd.DataFrame,
-    modo: str = MODO_PARTICION_BACKTEST,
-) -> tuple[pd.Timestamp, pd.Timestamp, pd.Timestamp]:
-    """Devuelve inicio de validación, inicio de prueba y fin de una partición 70/15/15."""
-    if modo != "porcentaje":
-        raise ValueError("El simulador interactivo solo admite la partición porcentual 70/15/15.")
-
-    fechas_comunes = observados.all(axis=1)
-    fechas_validas = niveles.index[fechas_comunes]
-    if len(fechas_validas) == 0:
-        fechas_validas = niveles.index
-
-    inicio_validacion, inicio_prueba = calcular_cortes_backtest(fechas_validas)
-    return inicio_validacion, inicio_prueba, niveles.index.max()
-
-
-def obtener_rango_holdout(
-    niveles: pd.DataFrame,
-    observados: pd.DataFrame,
-    modo: str = MODO_PARTICION_BACKTEST,
-    porcentaje_train: float = PORCENTAJE_TRAIN_BACKTEST,
-) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """Devuelve el rango de prueba (último 15 %) del simulador 70/15/15."""
-    _, inicio_prueba, fin_prueba = obtener_rangos_particion(niveles, observados, modo)
-    return inicio_prueba, fin_prueba

@@ -15,6 +15,7 @@ NOMBRES_CONFIGURACION = {
     "otras_estaciones": "Sin otras estaciones",
     "ciclicas": "Sin cíclicas",
     "propias": "Sin variables propias",
+    "lluvia": "Sin lluvia",
 }
 
 
@@ -58,7 +59,7 @@ def ejecutar() -> None:
                         variables.append(variable)
                 mae = mae_sin_grupo(datos, variables, nombre_modelo)
                 resultados[estacion][nombre_modelo][etiqueta] = round(mae, 6)
-            print(estacion.ljust(15), nombre_modelo.ljust(9), "MAE h=15 (cm):",
+            print(estacion.ljust(15), nombre_modelo.ljust(9), "MAE h=" + str(HORIZONTE_PRINCIPAL) + " (cm):",
                   pd.Series(resultados[estacion][nombre_modelo]).mul(100).round(1).to_dict(), flush=True)
 
     CARPETA_SALIDA.mkdir(parents=True, exist_ok=True)
