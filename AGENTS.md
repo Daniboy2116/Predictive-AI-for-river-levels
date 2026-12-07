@@ -23,6 +23,11 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
   Los cambios de referencia de Ciudad Bolívar 1987 y 2019 resultaron ser pulsos transitorios, no escalones permanentes.
 - Lluvia: `data/lluvia_subcuencas.csv` (CHIRPS diario 1981-2025, media por subcuenca Meta, Guaviare, Apure, Ventuari y
   Caroní), la genera `descargar_lluvia_gee.py` con Google Earth Engine.
+- Suelo: `data/era5_land_subcuencas.csv` (ERA5-Land diario 1981-2026 por subcuenca: humedad del suelo, escorrentía,
+  evaporación), la genera `descargar_era5_land_gee.py` con Google Earth Engine.
+- Solo para experimentos (`experimentos.py`): `data/indices_climaticos.csv` y `data/guri_nivel.csv` (no mejoraron,
+  descartados) y `data/glofas_caudales.csv` (caudales GloFAS v4 de EWDS, `descargar_glofas.py`; NetCDF crudos en
+  `data/glofas/`, ignorados por git; en evaluación).
 - **Rango de entrenamiento** (`RANGO_ENTRENAMIENTO`, `src/configuracion.py`): `completo` (desde 1981) o `reciente`
   (desde 2009). `python main.py --rango completo|reciente|ambos`. Cada rango guarda sus resultados en `outputs/<rango>/`.
   La prueba (2020–2025) es la misma en los dos, así que son comparables.
@@ -32,6 +37,10 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
 ```
 create_dummy_data.py
 descargar_lluvia_gee.py     # lluvia CHIRPS por subcuenca (Earth Engine)
+descargar_era5_land_gee.py  # ERA5-Land por subcuenca (Earth Engine)
+descargar_indices_climaticos.py, descargar_guri.py, descargar_glofas.py  # datos solo para experimentos
+experimentos.py             # banco de experimentos de variables (esquemas validacion y bloques 2010-2019)
+ajustar_hiperparametros.py  # búsqueda Optuna de hiperparámetros de los árboles sobre los bloques 2010-2019
 data/niveles_reales_1981_2025.csv
 data/lluvia_subcuencas.csv
 src/__init__.py
@@ -48,7 +57,7 @@ src/models/arima_model.py   # SARIMAX (orden elegido por AutoARIMA; anomalía + 
 src/models/google_model.py  # Google TimesFM (zero-shot) y Prophet
 src/models/neural_models.py # LSTM, CNN1D causal dilatada, Transformer (salida multi-horizonte, atajo lineal)
 src/models/ensamble.py      # Ensamble apilado (stacking)
-tests/                      # pruebas pytest (fugas de información, split, huecos, métricas, eventos)
+tests/                      # pruebas pytest (fugas, split, huecos, métricas, eventos, reentrenamiento, descargas, Optuna)
 outputs/<rango>/            # predictions.csv, predicciones_validacion.csv, metrics.json, escaladores
 app.py                      # Streamlit + Plotly (tema en .streamlit/config.toml)
 main.py                     # entrenamiento y evaluación (--rango, --familias)
@@ -65,15 +74,19 @@ pytest.ini
    información disponible hasta el día t. Se pronostica y evalúa cada horizonte de 1 a 14 días (principal: 14).
    Desde el último dato disponible se emite además el **pronóstico operativo** de los próximos 14 días
    (se guarda en `predictions.csv` con `Real` vacío y `Observado = False`; no entra en las métricas).
-3. **Variables (104):** cíclicas (seno/coseno k = 1..3 del día del año en t+h y cambio climatológico esperado),
+3. **Variables (144):** cíclicas (seno/coseno k = 1..3 del día del año en t+h y cambio climatológico esperado),
    rezagos y(t−L) con L ∈ {0, 1, 2, 3, 5, 7, 10, 15, 20, 30}, tendencias Δw = y(t) − y(t−w) con
    w ∈ {1, 3, 7, 15, 30}, medias móviles de 7 y 30 días y anomalía (las cuatro estaciones), y lluvia acumulada
-   (3, 7, 15, 30 y 60 días) en las cinco subcuencas, solo con datos hasta t.
+   (3, 7, 15, 30 y 60 días) en las cinco subcuencas, y ERA5-Land por subcuenca (humedad del suelo swvl2-4, cambio de
+   swvl3 a 7 días, escorrentía acumulada 7/30/90 días, evaporación acumulada 30 días), solo con datos hasta t.
 4. **Split cronológico estricto por años:** validación 2017–2019 y prueba 2020–2025 (según la fecha objetivo t+h);
    el entrenamiento es todo lo anterior a 2017 desde el inicio del rango elegido. **Nunca** mezclar aleatoriamente.
    La climatología armónica y los escaladores (Z-Score, guardados con joblib) se ajustan **solo con train** para evitar
    *data leakage*. Todos los modelos se entrenan con train; validación sirve para *early stopping*, selección y para
-   ajustar el ensamble.
+   ajustar el ensamble. Con `REENTRENAR_CON_VALIDACION` (`src/configuracion.py`) cada modelo se reentrena después con
+   train + validación (con los ajustes ya elegidos) para predecir prueba y futuro; las predicciones de validación que
+   usa el ensamble siguen saliendo del modelo entrenado solo con train. Las decisiones de variables e hiperparámetros
+   se toman con `experimentos.py` / `ajustar_hiperparametros.py`, que nunca miran 2020+.
 5. **Modelos:** líneas base (persistencia, climatología armónica, anomalía amortiguada); Ridge; RandomForest,
    XGBoost y LightGBM; SARIMAX; LSTM, CNN 1D (Conv1D causal dilatada + MaxPooling1D) y Transformer (self-attention);
    Google TimesFM; Prophet; ensamble apilado. Un modelo no se implementa dos veces: `main.py` es el único que entrena.

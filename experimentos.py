@@ -30,6 +30,9 @@ NOMBRES_MODELOS = ["Ridge", "LightGBM"]
 
 RUTA_INDICES = CARPETA_PROYECTO / "data" / "indices_climaticos.csv"
 RUTA_GLOFAS = CARPETA_PROYECTO / "data" / "glofas_caudales.csv"
+RUTA_GURI = CARPETA_PROYECTO / "data" / "guri_nivel.csv"
+MAXIMO_DIAS_SIN_MEDICION_GURI = 30  # la altimetría mide cada ~10 días y su hueco mayor es de 30
+VENTANA_GURI_CAMBIO = 30
 
 COLUMNAS_INDICES_MENSUALES = ["nino34", "soi", "tna", "pdo"]
 COLUMNAS_INDICES_MJO = ["mjo_rmm1", "mjo_rmm2", "mjo_amplitud"]
@@ -211,6 +214,34 @@ def experimento_glofas(tabla: pd.DataFrame, niveles: pd.DataFrame,
     return resultado
 
 
+def leer_guri_diario() -> pd.Series:
+    """Nivel de Guri llevado a frecuencia diaria con la última medición disponible hasta cada día."""
+    guri = leer_csv_diario(RUTA_GURI)["guri_nivel_m"]
+    return guri.ffill(limit=MAXIMO_DIAS_SIN_MEDICION_GURI)
+
+
+def experimento_guri(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                     fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Agrega el nivel del embalse de Guri y su cambio a 30 días (solo mediciones hasta t)."""
+    resultado = tabla.copy()
+    guri = leer_guri_diario()
+    variables_guri = pd.DataFrame({
+        "guri_nivel": guri,
+        f"guri_cambio_{VENTANA_GURI_CAMBIO}": guri - guri.shift(VENTANA_GURI_CAMBIO),
+    })
+    alineado = alinear_a_tabla(variables_guri, resultado.index)
+    resultado = pd.concat([resultado, alineado], axis=1)
+    resultado = resultado.dropna(subset=nombres_variables(resultado))
+    return resultado
+
+
+def experimento_base_desde_guri(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                                fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Base con las mismas fechas que el experimento guri, para compararlos sin el efecto de perder 1981-1992."""
+    con_guri = experimento_guri(tabla, niveles, fin_train)
+    return tabla.loc[tabla.index.isin(con_guri.index)].copy()
+
+
 def experimento_base_indices_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
                                   fin_train: str | pd.Timestamp) -> pd.DataFrame:
     """Combina las variables base con los índices climáticos y las variables ERA5-Land."""
@@ -234,6 +265,8 @@ EXPERIMENTOS: dict[str, Callable[[pd.DataFrame, pd.DataFrame, str | pd.Timestamp
     "indices": experimento_indices,
     "era5": experimento_era5,
     "glofas": experimento_glofas,
+    "guri": experimento_guri,
+    "base_desde_guri": experimento_base_desde_guri,
     "base_indices_era5": experimento_base_indices_era5,
     "todo": experimento_todo,
 }

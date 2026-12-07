@@ -1,7 +1,7 @@
 # Predicción del nivel del río Orinoco a 14 días
 
 Pronóstico del nivel diario del Orinoco en **Ciudad Bolívar** y **Palúa** con hasta 14 días de anticipación,
-usando también las estaciones aguas arriba (**Puerto Ayacucho** y **Caicara**) y la lluvia por subcuenca.
+usando también las estaciones aguas arriba (**Puerto Ayacucho** y **Caicara**), la lluvia y variables terrestres ERA5-Land por subcuenca.
 Se comparan líneas base, modelos estadísticos, ensambles de árboles, redes neuronales y un ensamble apilado.
 
 ## Qué ofrece
@@ -18,10 +18,10 @@ Se comparan líneas base, modelos estadísticos, ensambles de árboles, redes ne
 
 | Modelo | C. Bolívar completo | C. Bolívar reciente | Palúa completo | Palúa reciente |
 |---|--:|--:|--:|--:|
-| Ensamble | 33.2 cm | 34.6 cm | 33.1 cm | 33.9 cm |
-| RandomForest | 33.8 cm | 37.5 cm | 33.0 cm | 35.5 cm |
-| XGBoost | 34.0 cm | 36.7 cm | 34.0 cm | 35.9 cm |
-| LightGBM | 34.3 cm | 36.5 cm | 34.1 cm | 35.0 cm |
+| Ensamble | 31.8 cm | 34.6 cm | 32.6 cm | 33.9 cm |
+| RandomForest | 33.1 cm | 37.5 cm | 32.8 cm | 35.5 cm |
+| XGBoost | 32.6 cm | 36.7 cm | 33.9 cm | 35.9 cm |
+| LightGBM | 33.3 cm | 36.5 cm | 33.4 cm | 35.0 cm |
 | Transformer | 35.2 cm | 40.2 cm | 37.8 cm | 39.6 cm |
 | LSTM | 35.5 cm | 40.2 cm | 36.5 cm | 39.8 cm |
 | Ridge | 37.5 cm | 37.1 cm | 35.1 cm | 36.6 cm |
@@ -34,6 +34,8 @@ Se comparan líneas base, modelos estadísticos, ensambles de árboles, redes ne
 | Climatologia | 122.5 cm | 121.0 cm | 108.2 cm | 109.1 cm |
 
 `completo` entrena desde 1981 y `reciente` desde 2009; la prueba (2020–feb 2025) es la misma. Ordenado por el error en Ciudad Bolívar con el rango completo.
+
+*Nota (diciembre 2026):* las columnas `completo` del Ensamble y de los árboles ya incluyen ERA5-Land, el reentrenamiento con validación y los hiperparámetros de Optuna; el resto de la tabla (columnas `reciente` y demás modelos) conserva valores anteriores a esos cambios.
 
 ## Inicio rápido
 
@@ -62,9 +64,10 @@ La app también puede lanzar el entrenamiento de un rango con el botón **Entren
 | Control de calidad | Detecta cambios del cero de la regla comparando cada estación con dos vecinas; corrige los confirmados en `src/configuracion.py` |
 | Huecos | Interpola solo huecos de hasta 30 días; el de Ayacucho 2007-2008 (700 días) no se rellena y las muestras que lo tocan se descartan. Las métricas se calculan **solo con días observados** |
 | Objetivo | Pronóstico directo: ŷ(t+h) = y(t) + f(x(t)); el modelo aprende el **cambio** a h días |
-| Variables (104) | Cíclicas (7), rezagos (40), tendencias (20), suavizado (12) y lluvia acumulada CHIRPS en 5 subcuencas × 5 ventanas (25), todas conocidas en t |
+| Variables (144) | Cíclicas (7), rezagos (40), tendencias (20), suavizado (12), lluvia acumulada CHIRPS en 5 subcuencas × 5 ventanas (25) y variables ERA5-Land en 5 subcuencas × 8 variables (40: humedad del suelo `swvl2`–`4`, cambio de `swvl3` a 7 días, escorrentía acumulada 7/30/90 días y evaporación acumulada 30 días), todas conocidas en t |
 | Partición | Entrenamiento hasta 2016 (desde 1981 o 2009) · validación 2017–2019 · prueba 2020–feb 2025 (por fecha objetivo) |
 | Sin fugas | Climatología y escaladores ajustados solo con train; prueba automática de fuga de información futura |
+| Reentrenamiento | Con `REENTRENAR_CON_VALIDACION = True` (`src/configuracion.py`), los ajustes se eligen en validación con modelos solo-train y luego se reentrena con train + validación para prueba y pronóstico operativo; las predicciones de validación (que alimentan al ensamble) siguen siendo solo-train |
 | Métricas | MAE, RMSE, NSE (Nash-Sutcliffe) y mejora del MAE frente a la persistencia |
 
 ### Modelos
@@ -73,11 +76,11 @@ La app también puede lanzar el entrenamiento de un rango con el botón **Entren
 |---------|---------|---------|
 | Líneas base | Persistencia, Climatología armónica, Anomalía amortiguada | `src/models/linea_base.py` |
 | Lineal | Ridge | `src/models/lineal_model.py` |
-| Árboles | Random Forest, XGBoost, LightGBM | `src/models/tree_models.py` |
+| Árboles | Random Forest, XGBoost, LightGBM (XGBoost y LightGBM con hiperparámetros de `ajustar_hiperparametros.py`) | `src/models/tree_models.py` |
 | Estadístico | SARIMAX (orden elegido por AutoARIMA, anomalía + exógenas aguas arriba) | `src/models/arima_model.py` |
 | Foundation Model / aditivo | Google TimesFM (zero-shot), Prophet | `src/models/google_model.py` |
 | Redes neuronales | LSTM, CNN 1D causal dilatada, Transformer (salida de 14 horizontes) | `src/models/neural_models.py` |
-| Ensamble | Apilamiento con pesos no negativos ajustados en validación | `src/models/ensamble.py` |
+| Ensamble | Apilamiento con pesos no negativos ajustados en predicciones de validación (solo-train) | `src/models/ensamble.py` |
 
 SARIMAX parte de diciembre de 2008 aunque se entrene con el rango completo (necesita una serie sin huecos). Un modelo no
 se implementa dos veces: `main.py` es el único que entrena y la app solo lee sus resultados.
@@ -91,22 +94,56 @@ se implementa dos veces: `main.py` es el único que entrena y la app solo lee su
    Apure, Ventuari y Caroní). Se genera con `python descargar_lluvia_gee.py --proyecto ID_DEL_PROYECTO` (requiere una
    cuenta de Google con Earth Engine y haber ejecutado `earthengine authenticate`). Las cajas de cada subcuenca son
    rectángulos aproximados.
-3. **Control de calidad:** `python main.py --familias lineas_base` lista los saltos detectados. Si alguno se confirma con
+3. **Suelo, escorrentía y evaporación ERA5-Land (en producción):** `data/era5_land_subcuencas.csv` (diario
+   desde 1981 por subcuenca). Se genera con `python descargar_era5_land_gee.py --proyecto ID_DEL_PROYECTO` (Google
+   Earth Engine). En `src/preprocessing.py` (`construir_variables_era5`) aporta 40 variables (`era5_*`): `swvl2`–`4`,
+   cambio de `swvl3` a 7 días, escorrentía acumulada 7/30/90 días y evaporación acumulada 30 días.
+4. **Control de calidad:** `python main.py --familias lineas_base` lista los saltos detectados. Si alguno se confirma con
    quien opera la estación, se declara en `CAMBIOS_DE_REFERENCIA` (`src/configuracion.py`).
+5. **Solo para experimentos (`experimentos.py`):**
+   - `data/indices_climaticos.csv` (`descargar_indices_climaticos.py`): índices mensuales NOAA PSL (desplazados un mes)
+     y MJO diario del BOM; no mejoró, descartado.
+   - `data/guri_nivel.csv` (`descargar_guri.py`): nivel del embalse de Guri por altimetría (NASA GWM), cada ~10 días
+     desde 1992; no mejoró, descartado.
+   - `data/glofas_caudales.csv` (`descargar_glofas.py`): caudales GloFAS v4 de EWDS/Copernicus; requiere un archivo de credenciales
+     EWDS (por ejemplo `~/.ewdsapirc`, indicado con la variable `CDSAPI_RC`) y aceptar la licencia del conjunto. Descarga un año por solicitud (opción `--del-mas-reciente`) y los
+     NetCDF crudos quedan en `data/glofas/` (ignorados por git); en evaluación.
+
+## Experimentos e hiperparámetros
+
+- **Banco de variables (`experimentos.py`):** compara combinaciones de variables (`EXPERIMENTOS`) con Ridge y LightGBM
+  bajo los esquemas `validacion` (2017–2019) y `bloques` (origen rodante anual 2010–2019, reajustando climatología y
+  escalador por pliegue, sin tocar nunca 2020+). Opciones CLI: `--experimentos`, `--esquema` y `--horizontes`. Guarda
+  resultados en `outputs/experimentos/`.
+- **Búsqueda de hiperparámetros (`ajustar_hiperparametros.py`):** optimización con Optuna (`TPESampler` +
+  `MedianPruner`, SQLite reanudable en `outputs/hiperparametros/optuna.db`) para `lightgbm`, `xgboost` y
+  `randomforest` sobre los mismos bloques 2010–2019; guarda resultados en `outputs/hiperparametros/`. De esta búsqueda
+  salen los hiperparámetros de XGBoost y LightGBM en `src/models/tree_models.py`.
 
 ## Estructura
 
 ```
 create_dummy_data.py        # datos simulados (solo para las pruebas del control de calidad)
 descargar_lluvia_gee.py     # lluvia CHIRPS por subcuenca (Earth Engine)
+descargar_era5_land_gee.py  # variables ERA5-Land por subcuenca (Earth Engine, en producción)
+descargar_indices_climaticos.py  # índices NOAA PSL y MJO BOM (solo experimentos; descartado)
+descargar_guri.py           # nivel del embalse de Guri por altimetría (solo experimentos; descartado)
+descargar_glofas.py         # caudales GloFAS v4 EWDS/Copernicus (solo experimentos; en evaluación)
+experimentos.py             # banco de experimentos de variables (--experimentos, --esquema, --horizontes)
+ajustar_hiperparametros.py  # búsqueda Optuna (TPE + MedianPruner) sobre bloques 2010-2019
 data/niveles_reales_1981_2025.csv   # niveles reales auditados
 data/lluvia_subcuencas.csv  # lluvia diaria por subcuenca
+data/era5_land_subcuencas.csv       # ERA5-Land diario por subcuenca (en producción)
+data/indices_climaticos.csv # índices climáticos (experimentos; descartado)
+data/guri_nivel.csv         # nivel de Guri cada ~10 días (experimentos; descartado)
+data/glofas_caudales.csv    # caudales GloFAS v4 extraídos (experimentos; en evaluación)
+data/glofas/                # NetCDF crudos anuales de GloFAS (ignorados por git)
 data/auditoria/             # informe, scripts y serie real 1935-2025
 data/datos_rios.xlsx        # datos simulados
-src/configuracion.py        # estaciones, horizontes, rangos de entrenamiento, fechas de corte
-src/preprocessing.py        # carga, control de calidad, huecos, climatología, variables, split, escalado
+src/configuracion.py        # estaciones, horizontes, rangos, fechas de corte, REENTRENAR_CON_VALIDACION
+src/preprocessing.py        # carga, control de calidad, huecos, climatología, variables (144), split, escalado
 src/evaluate.py             # métricas y exportación a outputs/<rango>/
-src/contribucion.py         # análisis de contribución por grupos de variables
+src/contribucion.py         # análisis de contribución por grupos de variables (incluye 'suelo')
 src/eventos.py              # arma un pronóstico emitido en un día t0 a partir de los resultados guardados
 src/models/                 # un archivo por familia de modelos (4 pasos cada uno)
 tests/                      # pruebas pytest
