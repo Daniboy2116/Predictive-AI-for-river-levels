@@ -27,7 +27,7 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
   evaporación), la genera `descargar_era5_land_gee.py` con Google Earth Engine.
 - Solo para experimentos (`experimentos.py`): `data/indices_climaticos.csv` y `data/guri_nivel.csv` (no mejoraron,
   descartados) y `data/glofas_caudales.csv` (caudales GloFAS v4 de EWDS, `descargar_glofas.py`; NetCDF crudos en
-  `data/glofas/`, ignorados por git; en evaluación).
+  `data/glofas/`, ignorados por git; tampoco mejoró).
 - **Rango de entrenamiento** (`RANGO_ENTRENAMIENTO`, `src/configuracion.py`): `completo` (desde 1981) o `reciente`
   (desde 2009). `python main.py --rango completo|reciente|ambos`. Cada rango guarda sus resultados en `outputs/<rango>/`.
   La prueba (2020–2025) es la misma en los dos, así que son comparables.

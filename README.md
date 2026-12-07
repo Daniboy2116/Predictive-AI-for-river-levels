@@ -107,7 +107,7 @@ se implementa dos veces: `main.py` es el único que entrena y la app solo lee su
      desde 1992; no mejoró, descartado.
    - `data/glofas_caudales.csv` (`descargar_glofas.py`): caudales GloFAS v4 de EWDS/Copernicus; requiere un archivo de credenciales
      EWDS (por ejemplo `~/.ewdsapirc`, indicado con la variable `CDSAPI_RC`) y aceptar la licencia del conjunto. Descarga un año por solicitud (opción `--del-mas-reciente`) y los
-     NetCDF crudos quedan en `data/glofas/` (ignorados por git); en evaluación.
+     NetCDF crudos quedan en `data/glofas/` (ignorados por git); no mejoró, descartado.
 
 ## Experimentos e hiperparámetros
 
@@ -128,7 +128,7 @@ descargar_lluvia_gee.py     # lluvia CHIRPS por subcuenca (Earth Engine)
 descargar_era5_land_gee.py  # variables ERA5-Land por subcuenca (Earth Engine, en producción)
 descargar_indices_climaticos.py  # índices NOAA PSL y MJO BOM (solo experimentos; descartado)
 descargar_guri.py           # nivel del embalse de Guri por altimetría (solo experimentos; descartado)
-descargar_glofas.py         # caudales GloFAS v4 EWDS/Copernicus (solo experimentos; en evaluación)
+descargar_glofas.py         # caudales GloFAS v4 EWDS/Copernicus (solo experimentos; descartado)
 experimentos.py             # banco de experimentos de variables (--experimentos, --esquema, --horizontes)
 ajustar_hiperparametros.py  # búsqueda Optuna (TPE + MedianPruner) sobre bloques 2010-2019
 data/niveles_reales_1981_2025.csv   # niveles reales auditados
@@ -136,7 +136,7 @@ data/lluvia_subcuencas.csv  # lluvia diaria por subcuenca
 data/era5_land_subcuencas.csv       # ERA5-Land diario por subcuenca (en producción)
 data/indices_climaticos.csv # índices climáticos (experimentos; descartado)
 data/guri_nivel.csv         # nivel de Guri cada ~10 días (experimentos; descartado)
-data/glofas_caudales.csv    # caudales GloFAS v4 extraídos (experimentos; en evaluación)
+data/glofas_caudales.csv    # caudales GloFAS v4 extraídos (experimentos; descartado)
 data/glofas/                # NetCDF crudos anuales de GloFAS (ignorados por git)
 data/auditoria/             # informe, scripts y serie real 1935-2025
 data/datos_rios.xlsx        # datos simulados
