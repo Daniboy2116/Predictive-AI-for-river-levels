@@ -47,7 +47,8 @@ Piensen en un pescador veterano del Orinoco. No tiene una fórmula escrita para 
 lo aprendió mirándolo durante décadas. La IA aprende igual, pero con datos.
 
 [Señalar el diagrama] Fíjense: el chat, en naranja, es apenas uno de los puntos de este mapa. También hay IA en
-el clima, la salud, los ríos, la fauna, las proteínas y los bosques.
+el clima, la medicina, la ecología, la predicción, las matemáticas, la programación, la educación y el arte y el
+diseño.
 
 ## 3. Historia (1:30)
 
