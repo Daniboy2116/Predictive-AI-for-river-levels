@@ -37,14 +37,15 @@ RUTA_SALIDA_CAUDALES = CARPETA_PROYECTO / "data" / "glofas_caudales.csv"
 
 DATASET_GLOFAS = "cems-glofas-historical"
 AREA_ORINOCO = [9.0, -74.0, 2.0, -62.0]  # Norte, Oeste, Sur, Este
-VENTANA_GRADOS = 0.15
+# Afluentes ubicados río arriba de su confluencia: con ventanas grandes la celda de mayor caudal era el Orinoco
+VENTANA_GRADOS = 0.05
 PRIMER_ANIO_DEFECTO = 1981
 
 PUNTOS_GLOFAS: dict[str, tuple[float, float]] = {
-    "Meta_PuertoCarreno": (6.19, -67.48),
-    "Guaviare_desembocadura": (4.05, -67.75),
-    "Ventuari_desembocadura": (4.05, -66.90),
-    "Apure_desembocadura": (7.62, -66.40),
+    "Meta": (6.225, -67.925),
+    "Guaviare": (3.925, -67.925),
+    "Ventuari": (4.225, -66.375),
+    "Apure_SanFernando": (7.825, -67.375),
     "Caroni_Guri": (7.76, -62.99),
     "Ayacucho": (5.66, -67.62),
     "Caicara": (7.65, -66.17),
@@ -67,10 +68,12 @@ def construir_solicitud_anual(anio: int) -> dict[str, object]:
         "system_version": "version_4_0",
         "hydrological_model": "lisflood",
         "product_type": "consolidated",
-        "variable": "river_discharge_in_the_last_24_hours",
-        "hyear": str(anio),
-        "hmonth": meses,
-        "hday": dias,
+        # Nombres según el esquema actual de la API EWDS (year/month/day, caudal medio diario)
+        "timespan": "time_mean",
+        "variable": "average_river_discharge_in_the_last_24_hours",
+        "year": str(anio),
+        "month": meses,
+        "day": dias,
         "data_format": "netcdf",
         "download_format": "unarchived",
         "area": list(AREA_ORINOCO),
@@ -186,12 +189,15 @@ def seleccionar_celda_mayor_caudal(
 
 def extraer_variable_caudal(ds: xr.Dataset) -> xr.DataArray:
     """Obtiene el DataArray de caudal del Dataset NetCDF de GloFAS."""
-    if "dis24" in ds.data_vars:
-        return ds["dis24"]
     variables = list(ds.data_vars)
-    if len(variables) == 1:
-        return ds[variables[0]]
-    raise ValueError(f"No se pudo identificar la variable de caudal en {variables}.")
+    if len(variables) != 1:
+        raise ValueError(f"No se pudo identificar la variable de caudal en {variables}.")
+    da = ds[variables[0]]
+    # EWDS entrega longitudes de 0 a 360; se pasan a -180..180 como las coordenadas de PUNTOS_GLOFAS
+    if "longitude" in da.coords and float(da["longitude"].max()) > 180:
+        longitudes = ((da["longitude"] + 180) % 360) - 180
+        da = da.assign_coords(longitude=longitudes)
+    return da
 
 
 def elegir_celdas_puntos(
@@ -227,7 +233,8 @@ def extraer_serie_anual(
     with xr.open_dataset(ruta_nc, engine="netcdf4") as ds:
         da = extraer_variable_caudal(ds)
         dim_tiempo, dim_lat, dim_lon = detectar_nombres_dimensiones(da)
-        fechas = pd.to_datetime(da[dim_tiempo].values).normalize()
+        # valid_time marca el final de las 24 h acumuladas: el caudal de las 00:00 del día D es la media del día D-1
+        fechas = pd.to_datetime(da[dim_tiempo].values).normalize() - pd.Timedelta(days=1)
 
         series: dict[str, np.ndarray] = {}
         for nombre, (lat_sel, lon_sel) in celdas.items():

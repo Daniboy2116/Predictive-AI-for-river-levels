@@ -86,14 +86,14 @@ def test_solicitud_anual_cumple_parametros_ewds() -> None:
     assert solicitud["system_version"] == "version_4_0"
     assert solicitud["hydrological_model"] == "lisflood"
     assert solicitud["product_type"] == "consolidated"
-    assert solicitud["variable"] == "river_discharge_in_the_last_24_hours"
-    assert solicitud["hyear"] == "2024"
-    assert len(solicitud["hmonth"]) == 12
-    assert solicitud["hmonth"][0] == "01"
-    assert solicitud["hmonth"][-1] == "12"
-    assert len(solicitud["hday"]) == 31
-    assert solicitud["hday"][0] == "01"
-    assert solicitud["hday"][-1] == "31"
+    assert solicitud["variable"] == "average_river_discharge_in_the_last_24_hours"
+    assert solicitud["year"] == "2024"
+    assert len(solicitud["month"]) == 12
+    assert solicitud["month"][0] == "01"
+    assert solicitud["month"][-1] == "12"
+    assert len(solicitud["day"]) == 31
+    assert solicitud["day"][0] == "01"
+    assert solicitud["day"][-1] == "31"
     assert solicitud["data_format"] == "netcdf"
     assert solicitud["download_format"] == "unarchived"
     assert solicitud["area"] == [9.0, -74.0, 2.0, -62.0]
