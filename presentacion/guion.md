@@ -28,7 +28,7 @@ Si el tiempo aprieta, la diapositiva 8 (ecología) puede resumirse en una frase.
 
 ## 1. Portada (0:40)
 
-Buenos días. Mi nombre es Daniel Hernández y hoy les quiero mostrar que la inteligencia artificial es mucho
+Buenas tardes. Mi nombre es Daniel Hernández y hoy, en estos minutos que me dio el profesor Antonio Seijas, les quiero mostrar que la inteligencia artificial es mucho
 más que un chat.
 
 [Señalar la foto] Esta imagen no es un dibujo: es una foto real del satélite Sentinel-2. Es la unión del río
@@ -37,10 +37,11 @@ presentación vamos a volver a este río, porque es el caso real con el que trab
 
 ## 2. ¿Qué es la IA? (1:15)
 
-Empiezo con una pregunta: ¿quién ha usado ChatGPT o Gemini? [Esperar manos] Casi todos. ¿Y quién sabía que el
-pronóstico del tiempo o algunos diagnósticos médicos ya usan inteligencia artificial? [Pausa]
+Hoy casi todos hemos usado ChatGPT o Gemini, y por eso solemos pensar que la inteligencia artificial es eso: un
+chat. Pero la misma tecnología ya está detrás del pronóstico del tiempo, de algunos diagnósticos médicos y de
+mucho más.
 
-La inteligencia artificial no es solo un chat. Son programas que aprenden de ejemplos. En un programa clásico,
+Entonces, ¿qué es? Son programas que aprenden de ejemplos. En un programa clásico,
 una persona escribe las reglas y el programa las sigue. Con la IA es al revés: le damos miles de ejemplos y ella
 descubre las reglas sola.
 
