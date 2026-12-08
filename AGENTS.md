@@ -33,6 +33,10 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
   `descargar_chirps_prelim.py`).
 - Suelo: `data/era5_land_subcuencas.csv` (ERA5-Land diario 1981-2026 por subcuenca: humedad del suelo, escorrentía,
   evaporación), la genera `descargar_era5_land_gee.py` con Google Earth Engine.
+- Lluvia pronosticada: `data/gefs_lluvia_pronosticada.csv` (GEFSv12 reforecast 2000-2019, `descargar_gefs_reforecast.py`)
+  y `data/gefs_operativo.csv` (GEFS operativo 2020+, `descargar_gefs_operativo.py`; falta 2020-08-28, 404 en NOAA).
+  Miembro de control, columnas `<Subcuenca>_d01..d16` por fecha de emisión (d01 = el día t). Rutas en `RUTAS_GEFS`.
+  Como empieza en 2000, los modelos tabulares entrenan desde 2000 (las filas con alguna variable vacía se descartan).
 - Solo para experimentos (`experimentos.py`): `data/indices_climaticos.csv` y `data/guri_nivel.csv` (no mejoraron,
   descartados) y `data/glofas_caudales.csv` (caudales GloFAS v4 de EWDS, `descargar_glofas.py`; NetCDF crudos en
   `data/glofas/`, ignorados por git; tampoco mejoró).
@@ -46,6 +50,7 @@ De aguas arriba a aguas abajo: `Ayacucho`, `Caicara`, `Ciudad_Bolivar`, `Palua`.
 create_dummy_data.py
 descargar_lluvia_gee.py     # lluvia CHIRPS por subcuenca (Earth Engine)
 descargar_era5_land_gee.py  # ERA5-Land por subcuenca (Earth Engine)
+descargar_gefs_reforecast.py, descargar_gefs_operativo.py  # lluvia pronosticada GEFS por subcuenca
 descargar_indices_climaticos.py, descargar_guri.py, descargar_glofas.py  # datos solo para experimentos
 experimentos.py             # banco de experimentos de variables (esquemas validacion y bloques 2010-2019)
 ajustar_hiperparametros.py  # búsqueda Optuna de hiperparámetros de los árboles sobre los bloques 2010-2019
@@ -82,11 +87,12 @@ pytest.ini
    información disponible hasta el día t. Se pronostica y evalúa cada horizonte de 1 a 14 días (principal: 14).
    Desde el último dato disponible se emite además el **pronóstico operativo** de los próximos 14 días
    (se guarda en `predictions.csv` con `Real` vacío y `Observado = False`; no entra en las métricas).
-3. **Variables (144):** cíclicas (seno/coseno k = 1..3 del día del año en t+h y cambio climatológico esperado),
+3. **Variables (154):** cíclicas (seno/coseno k = 1..3 del día del año en t+h y cambio climatológico esperado),
    rezagos y(t−L) con L ∈ {0, 1, 2, 3, 5, 7, 10, 15, 20, 30}, tendencias Δw = y(t) − y(t−w) con
    w ∈ {1, 3, 7, 15, 30}, medias móviles de 7 y 30 días y anomalía (las cuatro estaciones), y lluvia acumulada
    (3, 7, 15, 30 y 60 días) en las cinco subcuencas, y ERA5-Land por subcuenca (humedad del suelo swvl2-4, cambio de
-   swvl3 a 7 días, escorrentía acumulada 7/30/90 días, evaporación acumulada 30 días), solo con datos hasta t.
+   swvl3 a 7 días, escorrentía acumulada 7/30/90 días, evaporación acumulada 30 días), solo con datos hasta t, y lluvia pronosticada GEFS emitida en t
+   (suma de t+1..t+min(h,7) y del resto hasta t+h, por subcuenca: 10 variables).
 4. **Split cronológico estricto por años:** validación 2017–2019 y prueba 2020–2026 (según la fecha objetivo t+h);
    el entrenamiento es todo lo anterior a 2017 desde el inicio del rango elegido. **Nunca** mezclar aleatoriamente.
    La climatología armónica y los escaladores (Z-Score, guardados con joblib) se ajustan **solo con train** para evitar
