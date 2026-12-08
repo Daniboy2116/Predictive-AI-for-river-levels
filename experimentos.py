@@ -31,6 +31,7 @@ NOMBRES_MODELOS = ["Ridge", "LightGBM"]
 RUTA_INDICES = CARPETA_PROYECTO / "data" / "indices_climaticos.csv"
 RUTA_GLOFAS = CARPETA_PROYECTO / "data" / "glofas_caudales.csv"
 RUTA_GURI = CARPETA_PROYECTO / "data" / "guri_nivel.csv"
+RUTA_GEFS = CARPETA_PROYECTO / "data" / "gefs_lluvia_pronosticada.csv"
 MAXIMO_DIAS_SIN_MEDICION_GURI = 30  # la altimetría mide cada ~10 días y su hueco mayor es de 30
 VENTANA_GURI_CAMBIO = 30
 
@@ -264,6 +265,33 @@ def experimento_lluvia_futura_perfecta(tabla: pd.DataFrame, niveles: pd.DataFram
     return resultado
 
 
+def experimento_lluvia_gefs(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                            fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Lluvia PRONOSTICADA por GEFSv12 el día t para t+1..t+h (misma forma que lluvia_futura_perfecta).
+
+    Columna dNN = día t+NN-1 (d01 es el propio día t), así que t+1..t+h son d02..d(h+1). Solo hay reforecast
+    2000-2019: se descartan las filas sin pronóstico.
+    """
+    resultado = tabla.copy()
+    gefs = pd.read_csv(RUTA_GEFS, index_col=0, parse_dates=True).reindex(resultado.index)
+    horizonte = (resultado["fecha_objetivo"] - resultado.index).dt.days.to_numpy()
+    semana = np.minimum(horizonte, 7)
+    filas = np.arange(len(resultado))
+    for subcuenca in SUBCUENCAS_LLUVIA:
+        dias = gefs[[f"{subcuenca}_d{dia:02d}" for dia in range(2, 17)]].to_numpy()
+        acumulada = np.concatenate([np.zeros((len(dias), 1)), np.cumsum(dias, axis=1)], axis=1)  # [:, k] = t+1..t+k
+        resultado[f"lluvia_gefs_{subcuenca}_semana1"] = acumulada[filas, semana]
+        resultado[f"lluvia_gefs_{subcuenca}_resto"] = acumulada[filas, horizonte] - acumulada[filas, semana]
+    return resultado.dropna(subset=nombres_variables(resultado))
+
+
+def experimento_base_desde_gefs(tabla: pd.DataFrame, niveles: pd.DataFrame,
+                                fin_train: str | pd.Timestamp) -> pd.DataFrame:
+    """Base con las mismas fechas que lluvia_gefs (desde 2000), para compararlos sin el efecto de perder 1981-1999."""
+    con_gefs = experimento_lluvia_gefs(tabla, niveles, fin_train)
+    return tabla.loc[tabla.index.isin(con_gefs.index)].copy()
+
+
 def experimento_base_indices_era5(tabla: pd.DataFrame, niveles: pd.DataFrame,
                                   fin_train: str | pd.Timestamp) -> pd.DataFrame:
     """Combina las variables base con los índices climáticos y las variables ERA5-Land."""
@@ -290,6 +318,8 @@ EXPERIMENTOS: dict[str, Callable[[pd.DataFrame, pd.DataFrame, str | pd.Timestamp
     "guri": experimento_guri,
     "lluvia_futura_perfecta": experimento_lluvia_futura_perfecta,
     "base_desde_guri": experimento_base_desde_guri,
+    "lluvia_gefs": experimento_lluvia_gefs,
+    "base_desde_gefs": experimento_base_desde_gefs,
     "base_indices_era5": experimento_base_indices_era5,
     "todo": experimento_todo,
 }

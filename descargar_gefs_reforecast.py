@@ -472,6 +472,7 @@ def ejecutar_descarga(
     hilos: int,
     ruta_salida: Path,
     lote_guardado: int = LOTE_GUARDADO,
+    procesar_fecha=None,
 ) -> tuple[pd.DataFrame | None, list[str]]:
     """Ejecuta la descarga paralela reanudable y devuelve el DataFrame final y las fechas 404."""
     if inicio > fin:
@@ -490,6 +491,8 @@ def ejecutar_descarga(
         flush=True,
     )
 
+    if procesar_fecha is None:
+        procesar_fecha = descargar_y_procesar_fecha  # descargar_gefs_operativo.py pasa su propia función
     fechas_404: list[str] = []
     lote_filas: list[dict[str, object]] = []
     completadas = 0
@@ -497,7 +500,7 @@ def ejecutar_descarga(
     if fechas_pendientes:
         with ThreadPoolExecutor(max_workers=hilos) as ejecutor:
             futuros = {
-                ejecutor.submit(descargar_y_procesar_fecha, fecha): fecha
+                ejecutor.submit(procesar_fecha, fecha): fecha
                 for fecha in fechas_pendientes
             }
             try:
