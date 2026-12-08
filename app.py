@@ -54,7 +54,7 @@ ESTACIONES_GEO = {
         "es_objetivo": False,
         "viaje_siguiente": "~14 días",
         "detalle_corto": "~14 días a Caicara",
-        "posicion_etiqueta": "bottom right",
+        "posicion_etiqueta": "middle left",
         "descripcion": "Estación cabecera de la cuenca media. Tiempo de viaje a Caicara: ~14 días.",
     },
     "Caicara": {
@@ -80,7 +80,7 @@ ESTACIONES_GEO = {
         "es_objetivo": True,
         "viaje_siguiente": None,
         "detalle_corto": "Angostura",
-        "posicion_etiqueta": "bottom center",
+        "posicion_etiqueta": "top left",
         "descripcion": "Estación hidrométrica histórica (Angostura). Umbral de alerta por crecida: 16.50 m.",
     },
     "Palua": {
@@ -112,7 +112,7 @@ ESTILO_CSS = """
     --c-profundo-2: #143d5e;
     --c-profundo-borde: #1f4a6e;
     --c-profundo-texto: #e6f0f7;
-    --c-profundo-tenue: #9fb6c9;
+    --c-profundo-tenue: #b3c9db;
 
     /* 10 % acento: teal */
     --c-acento: #0e7490;
@@ -127,7 +127,7 @@ ESTILO_CSS = """
     /* Textos sobre fondo y superficies claras */
     --c-texto: #0f2537;
     --c-texto-2: #3d5568;
-    --c-texto-3: #5f7689;
+    --c-texto-3: #4d6478;
 
     /* Estados y partición */
     --c-sube: #b45309;
@@ -224,17 +224,19 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] {
     padding: 0.35rem 0.9rem 0 0.9rem;
 }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
-    padding: 0.4rem 0.9rem 1.15rem 0.9rem;
+    padding: 0.45rem 0.9rem 1.2rem 0.9rem;
+    overflow-x: hidden;
 }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {
-    gap: 0.6rem;
+    gap: 0.65rem;
 }
 section[data-testid="stSidebar"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
-    gap: 0.5rem;
-    padding: 0.75rem 0.85rem;
+    gap: 0.45rem;
+    padding: 0.8rem 0.85rem;
     border-color: var(--c-profundo-borde);
     border-radius: var(--radio-md);
     background: rgba(20, 61, 94, 0.48);
+    box-sizing: border-box;
 }
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
@@ -242,7 +244,6 @@ section[data-testid="stSidebar"] h3,
 section[data-testid="stSidebar"] h4,
 section[data-testid="stSidebar"] p,
 section[data-testid="stSidebar"] label,
-section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,
 section[data-testid="stSidebar"] [data-testid="stRadio"] label,
 section[data-testid="stSidebar"] [data-testid="stAlert"] p {
     color: var(--c-profundo-texto);
@@ -254,27 +255,52 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
 section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
     color: var(--c-profundo-tenue);
     font-size: 0.77rem;
-    line-height: 1.4;
+    line-height: 1.42;
 }
-section[data-testid="stSidebar"] .seccion-titulo {
-    margin: 0 0 0.15rem 0;
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p.seccion-titulo,
+section[data-testid="stSidebar"] p.seccion-titulo {
+    margin: 0 0 0.25rem 0;
     color: var(--c-profundo-tenue);
-    font-size: 0.69rem;
-    letter-spacing: 0.055em;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.045em;
+    line-height: 1.3;
+    text-transform: uppercase;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
-    margin-bottom: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 100%;
+    min-height: 1.25rem;
+    margin: 0 0 0.4rem 0;
+}
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] > div:first-child {
+    min-width: 0;
 }
 section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {
-    font-size: 0.82rem;
-    font-weight: 500;
+    margin: 0;
+    color: var(--c-profundo-tenue);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     line-height: 1.3;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+section[data-testid="stSidebar"] [data-testid="stTooltipIcon"],
+section[data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    vertical-align: middle;
 }
 section[data-testid="stSidebar"] [data-testid="stRadioGroup"] {
-    gap: 0.35rem;
+    gap: 0.3rem;
 }
 section[data-testid="stSidebar"] [data-testid="stRadio"] label {
     align-items: center;
@@ -296,11 +322,13 @@ section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label:not(:has(inp
 section[data-testid="stSidebar"] [data-testid="stTooltipIcon"],
 section[data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"] svg {
     color: var(--c-profundo-tenue);
-    fill: var(--c-profundo-tenue);
+    stroke: var(--c-profundo-tenue);
+    fill: none;
 }
 section[data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"]:hover svg {
     color: var(--c-profundo-texto);
-    fill: var(--c-profundo-texto);
+    stroke: var(--c-profundo-texto);
+    fill: none;
 }
 section[data-testid="stSidebar"] [data-baseweb="select"] > div {
     background-color: var(--c-profundo-2);
@@ -311,6 +339,7 @@ section[data-testid="stSidebar"] [data-baseweb="select"] svg {
     fill: var(--c-profundo-tenue);
 }
 section[data-testid="stSidebar"] .stButton > button {
+    width: 100%;
     background: var(--c-profundo-2);
     border: 1px solid var(--c-profundo-borde);
     color: var(--c-profundo-texto);
@@ -371,7 +400,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     margin: 0;
     padding: 0;
     color: #ffffff;
-    font-size: clamp(1.32rem, 1.85vw, 1.7rem);
+    font-size: clamp(1.2rem, 1.45vw + 0.1rem, 1.7rem);
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;
@@ -407,29 +436,29 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
 }
 .cabecera-estado {
     flex: 0 0 auto;
-    width: 332px;
+    width: 326px;
     max-width: 100%;
-    padding: 0.85rem 1rem;
+    padding: 0.85rem 1.05rem;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: var(--radio-md);
-    background: rgba(12, 45, 72, 0.42);
+    background: rgba(12, 45, 72, 0.44);
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
 }
 .cabecera-estado-top {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
 }
 .cabecera-estado-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.42rem;
     color: #ffffff;
-    font-size: 0.8rem;
+    font-size: 0.81rem;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -440,30 +469,23 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     background: var(--estado-color, var(--c-acento));
     flex: none;
 }
-.cabecera-estado-pct {
-    color: var(--c-profundo-tenue);
-    font-size: 0.74rem;
+.cabecera-estado-distancia {
+    padding-left: 0.92rem;
+    color: var(--c-profundo-texto);
+    font-size: 0.77rem;
+    font-weight: 500;
+    line-height: 1.3;
+}
+.cabecera-estado-distancia strong {
+    color: #ffffff;
     font-weight: 600;
-    white-space: nowrap;
-}
-.cabecera-progreso {
-    width: 100%;
-    height: 5px;
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.12);
-    overflow: hidden;
-}
-.cabecera-progreso-relleno {
-    height: 100%;
-    border-radius: 9999px;
-    background: var(--estado-color, var(--c-acento));
 }
 .cabecera-estado-meta {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding-top: 0.15rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    gap: 0.28rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .cabecera-meta-fila {
     display: flex;
@@ -492,58 +514,73 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     }
 }
 
-.seccion-titulo {
-    margin: 0 0 0.35rem 0;
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] p.seccion-titulo,
+p.seccion-titulo {
+    margin: 0.35rem 0 0.25rem 0;
     color: var(--c-texto-2);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 600;
     letter-spacing: 0.06em;
+    line-height: 1.3;
     text-transform: uppercase;
 }
-.seccion-titulo-resalto {
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] p.seccion-titulo-resalto,
+p.seccion-titulo-resalto {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.2rem 0.7rem;
+    padding: 0.22rem 0.72rem;
     border: 1px solid color-mix(in srgb, var(--c-resalto) 38%, var(--c-borde));
     border-radius: 9999px;
     background: color-mix(in srgb, var(--c-resalto) 14%, var(--c-superficie));
     color: var(--c-resalto-texto);
 }
-.seccion-titulo-resalto::before {
+p.seccion-titulo-resalto::before {
     content: "";
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: var(--c-resalto);
 }
+.seccion-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+    margin: 0.6rem 0 0.2rem 0;
+}
+.seccion-cabecera p.seccion-titulo,
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] .seccion-cabecera p.seccion-titulo {
+    margin: 0;
+}
 
-/* Encabezado compacto de bloques en el cuerpo principal */
+/* Encabezado unificado de las 4 pestañas */
 .bloque-encabezado {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 0.35rem 1rem;
-    margin: 0.2rem 0 0.1rem 0;
+    margin: 0.15rem 0 0.1rem 0;
 }
 .bloque-encabezado h3,
 .bloque-encabezado h4 {
     margin: 0;
     padding: 0;
     color: var(--c-texto);
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1.25;
 }
 .bloque-encabezado h3 {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
 }
 .bloque-encabezado h4 {
     font-size: 1.05rem;
 }
 .bloque-subtitulo {
-    margin: 0.2rem 0 0 0;
+    margin: 0.22rem 0 0.35rem 0;
     color: var(--c-texto-2);
     font-size: 0.87rem;
     line-height: 1.45;
@@ -552,6 +589,23 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     color: var(--c-texto-3);
     font-size: 0.79rem;
     line-height: 1.35;
+}
+.pr-badge-rango {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.72rem;
+    border: 1px solid var(--c-borde);
+    border-radius: 9999px;
+    background: var(--c-superficie);
+    color: var(--c-texto-2);
+    font-size: 0.76rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.pr-badge-rango strong {
+    color: var(--c-texto);
+    font-weight: 600;
 }
 
 /* Cuadrícula y tarjetas de métricas de igual altura */
@@ -573,13 +627,19 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     }
 }
 [data-testid="stHorizontalBlock"]:has(.tarjeta) {
-    align-items: stretch;
+    align-items: stretch !important;
 }
-[data-testid="stColumn"]:has(.tarjeta),
+[data-testid="stColumn"]:has(.tarjeta) {
+    display: flex;
+    flex-direction: column;
+}
+[data-testid="stColumn"]:has(.tarjeta) > div,
 [data-testid="stColumn"]:has(.tarjeta) > [data-testid="stVerticalBlock"],
 [data-testid="stColumn"]:has(.tarjeta) [data-testid="stElementContainer"]:has(.tarjeta),
+[data-testid="stColumn"]:has(.tarjeta) [data-testid="stLayoutWrapper"]:has(.tarjeta),
 [data-testid="stColumn"]:has(.tarjeta) [data-testid="stMarkdown"]:has(.tarjeta),
 [data-testid="stColumn"]:has(.tarjeta) [data-testid="stMarkdownContainer"]:has(.tarjeta) {
+    flex: 1 1 auto;
     height: 100%;
 }
 .tarjeta {
@@ -684,43 +744,10 @@ section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button {
     line-height: 1.4;
 }
 .acento-texto {
-    color: var(--acento);
+    color: color-mix(in srgb, var(--acento) 72%, #0c2d48);
 }
 .aviso-resalto .acento-texto {
     color: var(--c-resalto-texto);
-}
-.geo-card {
-    margin-bottom: 0.8rem;
-    padding: 1rem 1.2rem;
-    border: 1px solid var(--c-borde);
-    border-radius: var(--radio-md);
-    background: var(--c-superficie);
-    box-shadow: var(--sombra-1);
-    transition: transform var(--dur-rapida) var(--curva), box-shadow var(--dur-rapida) var(--curva);
-}
-.geo-card:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--sombra-2);
-}
-.geo-card h4 {
-    margin: 0 0 0.3rem 0;
-    color: var(--c-acento);
-    font-size: 1.05rem;
-}
-.geo-card p {
-    margin: 0;
-    color: var(--c-texto-2);
-    font-size: 0.88rem;
-}
-.badge {
-    display: inline-block;
-    margin-bottom: 0.4rem;
-    padding: 0.15rem 0.6rem;
-    border-radius: 9999px;
-    background: var(--c-acento-suave);
-    color: var(--c-acento-hover);
-    font-size: 0.72rem;
-    font-weight: 600;
 }
 
 /* Partición del dataset en la barra lateral */
@@ -833,14 +860,15 @@ section[data-testid="stSidebar"] .particion-fechas {
     font-weight: 550;
 }
 
-/* Contenedores de gráficas, tablas, expanders e inputs sin bordes dobles */
+/* Contenedores de gráficas, tablas, expanders e inputs sin bordes dobles ni recorte */
 [data-testid="stPlotlyChart"] {
-    padding: 10px 10px 6px 10px;
+    padding: 0;
     overflow: hidden;
     border: 1px solid var(--c-borde);
     border-radius: var(--radio-lg);
     background: var(--c-superficie);
     box-shadow: var(--sombra-1);
+    box-sizing: border-box;
 }
 [data-testid="stExpander"] [data-testid="stPlotlyChart"],
 [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stPlotlyChart"] {
@@ -1010,7 +1038,8 @@ section[data-testid="stSidebar"] .particion-fechas {
         transition-delay: 0ms !important;
     }
     .tarjeta:hover,
-    .geo-card:hover,
+    .mapa-estacion-card:hover,
+    .ranking-podio-card:hover,
     .stButton > button:active {
         transform: none;
     }
@@ -1068,6 +1097,30 @@ def titulo_seccion(texto: str, resalto: bool = False) -> str:
     return f'<p class="{clase}">{texto}</p>'
 
 
+def encabezado_pestana(titulo: str, subtitulo: str = "", extra_html: str = "") -> str:
+    """Devuelve el encabezado unificado de pestaña con título, nota o badge derecho y subtítulo opcional."""
+    sub_html = f'<p class="bloque-subtitulo">{subtitulo}</p>' if subtitulo else ""
+    return (
+        '<div class="bloque-encabezado">'
+        f"<h3>{titulo}</h3>"
+        f"{extra_html}"
+        "</div>"
+        f"{sub_html}"
+    )
+
+
+def cabecera_seccion(texto: str, resalto: bool = False, extra_html: str = "", subtitulo: str = "") -> str:
+    """Devuelve un encabezado de sección coherente con título uniforme, complemento derecho y subtítulo opcional."""
+    sub_html = f'<p class="bloque-subtitulo">{subtitulo}</p>' if subtitulo else ""
+    return (
+        '<div class="seccion-cabecera">'
+        + titulo_seccion(texto, resalto=resalto)
+        + extra_html
+        + "</div>"
+        + sub_html
+    )
+
+
 def chip_estado(etiqueta: str, valor: str) -> str:
     """Devuelve un chip de estado con etiqueta tenue y valor destacado."""
     return (
@@ -1095,23 +1148,24 @@ def resumen_operativo_cabecera(
     umbral_cb = UMBRALES_ALERTA.get("Ciudad_Bolivar")
     estado_texto = "Sin lectura reciente"
     estado_color = "var(--c-profundo-tenue)"
-    porcentaje = 0.0
-    etiqueta_pct = "Sin umbral"
+    etiqueta_distancia = "Sin cota"
 
     if resumen_cb is not None and umbral_cb:
         nivel_cb = float(resumen_cb["nivel"])
         distancia = umbral_cb - nivel_cb
-        porcentaje = max(0.0, min(100.0, (nivel_cb / umbral_cb) * 100.0))
-        etiqueta_pct = f"{numero(porcentaje, 0)} % de cota"
+        cota_txt = f"cota {numero(umbral_cb, 1)} m"
         if distancia < 0:
             estado_texto = "Alerta por crecida"
             estado_color = "var(--c-alerta)"
+            etiqueta_distancia = f"<strong>{numero(-distancia)} m sobre la cota</strong> ({cota_txt})"
         elif distancia < 1.5:
             estado_texto = "Atención por crecida"
             estado_color = "var(--c-resalto)"
+            etiqueta_distancia = f"<strong>a {numero(distancia)} m de la cota</strong> ({cota_txt})"
         else:
             estado_texto = "Vigilancia normal"
             estado_color = "#38bdf8"
+            etiqueta_distancia = f"<strong>a {numero(distancia)} m de la cota</strong> ({cota_txt})"
 
     filas_meta = []
     if fecha_referencia is not None:
@@ -1147,10 +1201,7 @@ def resumen_operativo_cabecera(
         '<span class="cabecera-estado-punto"></span>'
         f"Ciudad Bolívar · {estado_texto}"
         "</span>"
-        f'<span class="cabecera-estado-pct">{etiqueta_pct}</span>'
-        "</div>"
-        '<div class="cabecera-progreso">'
-        f'<div class="cabecera-progreso-relleno" style="width: {porcentaje:.1f}%"></div>'
+        f'<span class="cabecera-estado-distancia">{etiqueta_distancia}</span>'
         "</div>"
         f'<div class="cabecera-estado-meta">{"".join(filas_meta)}</div>'
         "</div>"
@@ -1282,9 +1333,9 @@ def estilo_grafica(fig: go.Figure, titulo: str, eje_y: str = "Nivel (m)", altura
         font=dict(family=FUENTE_GRAFICA, size=12, color=COLOR_TEXTO_GRAFICA),
         title=dict(
             text=titulo,
-            x=0.005,
+            x=0.018,
             xanchor="left",
-            y=0.985,
+            y=0.965,
             yanchor="top",
             font=dict(size=15, color=COLOR_TEXTO_GRAFICA),
         ),
@@ -1309,12 +1360,12 @@ def estilo_grafica(fig: go.Figure, titulo: str, eje_y: str = "Nivel (m)", altura
             orientation="h",
             x=0.0,
             xanchor="left",
-            y=1.015,
+            y=1.02,
             yanchor="bottom",
             bgcolor="rgba(0, 0, 0, 0)",
             font=dict(size=12, color=COLOR_EJE),
         ),
-        margin=dict(l=12, r=16, t=86, b=16),
+        margin=dict(l=20, r=22, t=92, b=22),
     )
 
 
@@ -1498,7 +1549,7 @@ def construir_grafica_historica(
         font=dict(family=FUENTE_GRAFICA, size=11, color=COLOR_TEXTO_GRAFICA),
     )
     fig.update_layout(
-        margin=dict(l=12, r=16, t=76, b=18),
+        margin=dict(l=20, r=22, t=86, b=22),
         legend=dict(x=0.0, xanchor="left", y=1.02, yanchor="bottom"),
         xaxis=dict(
             rangeslider=dict(visible=True, thickness=0.07, bgcolor="#edf3f8", bordercolor="#c9d6e2", borderwidth=1),
@@ -1707,7 +1758,7 @@ def construir_grafica_evento(
         rango_y_layout = dict(range=[y_min - 0.10 * amplitud, y_max + 0.18 * amplitud])
 
     fig.update_layout(
-        title=dict(text=titulo, x=0.01, y=0.97, yanchor="top", font=dict(size=14.5, color=COLOR_TEXTO_GRAFICA)),
+        title=dict(text=titulo, x=0.018, y=0.96, yanchor="top", font=dict(size=14.5, color=COLOR_TEXTO_GRAFICA)),
         legend=dict(
             orientation="h",
             x=0.0,
@@ -1718,7 +1769,7 @@ def construir_grafica_evento(
             itemwidth=30,
             tracegroupgap=6,
         ),
-        margin=dict(l=12, r=14, t=46, b=margen_inferior),
+        margin=dict(l=20, r=22, t=54, b=margen_inferior + 6),
         xaxis=dict(tickformat="%d/%m", hoverformat="%d/%m/%Y", automargin=True),
         yaxis=dict(automargin=True, **rango_y_layout),
     )
@@ -1842,14 +1893,14 @@ def construir_mapa_cuenca(niveles: pd.DataFrame, observados: pd.DataFrame) -> go
     # Anotaciones de tiempos de viaje aguas abajo según ESTACIONES_GEO
     anotaciones_viaje = [
         (
-            6.38,
-            -66.55,
+            6.48,
+            -66.28,
             f"{ESTACIONES_GEO['Ayacucho']['viaje_siguiente']} ↗",
             f"<b>Tiempo de viaje aproximado</b><br>Puerto Ayacucho → Caicara del Orinoco: {ESTACIONES_GEO['Ayacucho']['viaje_siguiente']}",
         ),
         (
-            8.42,
-            -65.00,
+            7.30,
+            -65.18,
             f"→ {ESTACIONES_GEO['Caicara']['viaje_siguiente']}",
             f"<b>Tiempo de viaje aproximado</b><br>Caicara del Orinoco → Ciudad Bolívar: {ESTACIONES_GEO['Caicara']['viaje_siguiente']}",
         ),
@@ -1860,6 +1911,7 @@ def construir_mapa_cuenca(niveles: pd.DataFrame, observados: pd.DataFrame) -> go
             lon=[lon_v],
             mode="text",
             text=[texto_v],
+            textposition="middle center",
             textfont=dict(family=FUENTE_GRAFICA, size=11, color="#0b5f75", weight="bold"),
             hovertext=[hover_v],
             hoverinfo="text",
@@ -1941,7 +1993,7 @@ def construir_mapa_cuenca(niveles: pd.DataFrame, observados: pd.DataFrame) -> go
         ))
 
     fig.update_layout(
-        height=600,
+        height=580,
         margin=dict(l=0, r=0, t=0, b=0),
         font=dict(family=FUENTE_GRAFICA, size=12, color=COLOR_TEXTO_GRAFICA),
         hoverlabel=hoverlabel_base(),
@@ -1949,8 +2001,8 @@ def construir_mapa_cuenca(niveles: pd.DataFrame, observados: pd.DataFrame) -> go
         showlegend=False,
         map=dict(
             style="carto-voyager",
-            center=dict(lat=5.65, lon=-67.7),
-            zoom=4.5,
+            center=dict(lat=5.35, lon=-68.15),
+            zoom=4.78,
         ),
     )
     return fig
@@ -1963,9 +2015,8 @@ opciones_estacion = ["Todas las estaciones"] + ESTACIONES
 
 with st.sidebar:
     with st.container(border=True):
-        st.markdown(titulo_seccion("Rango de entrenamiento"), unsafe_allow_html=True)
         rango_sel = st.radio(
-            "Serie de entrenamiento",
+            "Rango de datos",
             list(RANGOS_ENTRENAMIENTO),
             format_func=lambda r: r.capitalize() + " · " + RANGOS_ENTRENAMIENTO[r]["descripcion"].split(" (")[0],
             help=(
@@ -2012,9 +2063,8 @@ fin_prueba_calc = niveles_datos.index.max()
 
 with st.sidebar:
     with st.container(border=True):
-        st.markdown(titulo_seccion("Visualización histórica"), unsafe_allow_html=True)
         seleccion_estacion = st.selectbox(
-            "Estación hidrológica",
+            "Estación · Serie histórica",
             opciones_estacion,
             format_func=lambda e: "Todas las estaciones" if e == "Todas las estaciones" else NOMBRES_ESTACIONES.get(e, e),
         )
@@ -2087,16 +2137,17 @@ with pestana_historia:
     etiqueta_val_hist = f"Validación ({anio_val_ini}–{anio_val_fin})"
     etiqueta_prueba_hist = f"Prueba ({anio_prueba_ini}–{anio_prueba_fin})"
 
-    st.markdown(
-        '<div class="bloque-encabezado">'
-        "<h3>Registro Hidrológico Observado y Partición Temporal</h3>"
+    nota_particion = (
         f'<span class="bloque-nota">Entrenamiento {inicio_train.year}–{fin_train.year} · '
         f"{etiqueta_val_hist} · {etiqueta_prueba_hist}</span>"
-        "</div>"
-        '<p class="bloque-subtitulo">'
-        "Niveles diarios observados en la red hidrométrica del Orinoco. "
-        "La prueba permanece aislada del entrenamiento y de la selección de modelos."
-        "</p>",
+    )
+    st.markdown(
+        encabezado_pestana(
+            "Registro Hidrológico Observado y Partición Temporal",
+            "Niveles diarios observados en la red hidrométrica del Orinoco. "
+            "La prueba permanece aislada del entrenamiento y de la selección de modelos.",
+            extra_html=nota_particion,
+        ),
         unsafe_allow_html=True,
     )
 
@@ -2111,10 +2162,10 @@ with pestana_historia:
     st.plotly_chart(fig_hist, width="stretch", config=CONFIG_PLOTLY)
 
     st.markdown(
-        '<div class="bloque-encabezado">'
-        f"<h4>Resumen Estadístico del Período de Entrenamiento ({inicio_train.year}–{fin_train.year})</h4>"
-        '<span class="bloque-nota">Pronósticos por modelo disponibles en la pestaña Pronóstico por día</span>'
-        "</div>",
+        cabecera_seccion(
+            f"Resumen estadístico del entrenamiento ({inicio_train.year}–{fin_train.year})",
+            extra_html='<span class="bloque-nota">Pronósticos por modelo disponibles en la pestaña Pronóstico por día</span>',
+        ),
         unsafe_allow_html=True,
     )
     tarjetas_resumen = []
@@ -2175,12 +2226,13 @@ with pestana_historia:
         col_lluvia_titulo, col_lluvia_ctrl = st.columns([2.6, 1.4], vertical_alignment="bottom")
         with col_lluvia_titulo:
             st.markdown(
-                '<div class="bloque-encabezado">'
-                "<h4>Lluvia en las Subcuencas del Orinoco (CHIRPS)</h4>"
-                "</div>"
-                '<p class="bloque-subtitulo">'
-                "Lluvia diaria promediada por subcuenca (cajas aproximadas); su aporte tarda días o semanas en reflejarse en el cauce."
-                "</p>",
+                cabecera_seccion(
+                    "Lluvia en las subcuencas del Orinoco (CHIRPS)",
+                    subtitulo=(
+                        "Lluvia diaria promediada por subcuenca (cajas aproximadas); "
+                        "su aporte tarda días o semanas en reflejarse en el cauce."
+                    ),
+                ),
                 unsafe_allow_html=True,
             )
         with col_lluvia_ctrl:
@@ -2207,13 +2259,11 @@ with pestana_historia:
         etiquetar(fig_lluvia, inicio_prueba_calc, etiqueta_val_hist, "#a16207", fila=0, anclaje="right")
         etiquetar(fig_lluvia, fin_prueba_calc, etiqueta_prueba_hist, "#dc2626", fila=1, anclaje="right")
         estilo_grafica(fig_lluvia, "Lluvia por subcuenca — " + tipo_lluvia.lower(), "Lluvia (" + eje_lluvia + ")", altura=420)
-        fig_lluvia.update_layout(margin=dict(l=12, r=16, t=74, b=16))
+        fig_lluvia.update_layout(margin=dict(l=20, r=22, t=84, b=20))
         st.plotly_chart(fig_lluvia, width="stretch", config=CONFIG_PLOTLY)
     else:
         st.markdown(
-            '<div class="bloque-encabezado">'
-            "<h4>Lluvia en las Subcuencas del Orinoco (CHIRPS)</h4>"
-            "</div>",
+            cabecera_seccion("Lluvia en las subcuencas del Orinoco (CHIRPS)"),
             unsafe_allow_html=True,
         )
         st.info("Todavía no se ha descargado la lluvia. Ejecuta `python descargar_lluvia_gee.py --proyecto ID_DEL_PROYECTO`.")
@@ -2221,33 +2271,14 @@ with pestana_historia:
 ESTILO_CSS_MAPA = """
 <style>
 .maplibregl-map {
-    border-radius: 10px;
-}
-.mapa-encabezado {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.35rem 1rem;
-    margin: 0 0 0.75rem 0;
-}
-.mapa-encabezado h3 {
-    margin: 0;
-    color: var(--c-texto);
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-}
-.mapa-encabezado-nota {
-    color: var(--c-texto-2);
-    font-size: 0.84rem;
+    border-radius: calc(var(--radio-lg) - 1px);
 }
 .mapa-estaciones-lista {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
-    height: 600px;
+    height: 580px;
     box-sizing: border-box;
 }
 .mapa-estacion-card {
@@ -2427,11 +2458,6 @@ ESTILO_CSS_MAPA = """
         height: auto;
     }
 }
-@media (prefers-reduced-motion: reduce) {
-    .mapa-estacion-card:hover {
-        transform: none;
-    }
-}
 </style>
 """
 
@@ -2527,14 +2553,15 @@ def html_leyenda_subcuencas_mapa() -> str:
 with pestana_mapa:
     st.markdown(ESTILO_CSS_MAPA, unsafe_allow_html=True)
     st.markdown(
-        '<div class="mapa-encabezado">'
-        "<h3>Cuenca del Orinoco y Red Hidrométrica</h3>"
-        '<span class="mapa-encabezado-nota">Pasa el cursor sobre estaciones y subcuencas · Rueda del ratón para acercar</span>'
-        "</div>",
+        encabezado_pestana(
+            "Cuenca del Orinoco y Red Hidrométrica",
+            "Ubicación de las estaciones hidrométricas aguas abajo y las cajas aproximadas de lluvia por subcuenca.",
+            extra_html='<span class="bloque-nota">Pasa el cursor sobre estaciones y subcuencas · Rueda del ratón para acercar</span>',
+        ),
         unsafe_allow_html=True,
     )
 
-    col_mapa, col_estaciones = st.columns([1.85, 1.15], gap="medium")
+    col_mapa, col_estaciones = st.columns([1.95, 1.05], gap="medium")
     with col_mapa:
         fig_mapa = construir_mapa_cuenca(niveles_datos, observados_datos)
         config_mapa = {**CONFIG_PLOTLY, "scrollZoom": True}
@@ -2551,46 +2578,6 @@ ESTILO_CSS_PRONOSTICO = """
     display: none;
 }
 
-/* Encabezado compacto de la pestaña */
-.pr-encabezado-tab {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    margin: 0.1rem 0 0.75rem 0;
-}
-.pr-encabezado-tab h3 {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--c-texto);
-}
-.pr-encabezado-tab p {
-    margin: 0.2rem 0 0 0;
-    font-size: 0.86rem;
-    color: var(--c-texto-2);
-    line-height: 1.35;
-}
-.pr-badge-rango {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.24rem 0.7rem;
-    border: 1px solid var(--c-borde);
-    border-radius: 9999px;
-    background: var(--c-superficie);
-    color: var(--c-texto-2);
-    font-size: 0.76rem;
-    font-weight: 500;
-    white-space: nowrap;
-}
-.pr-badge-rango strong {
-    color: var(--c-texto);
-    font-weight: 600;
-}
-
 /* Panel tarjeta de controles de pronóstico */
 .st-key-pr_panel_controles {
     background: var(--c-superficie);
@@ -2598,7 +2585,7 @@ ESTILO_CSS_PRONOSTICO = """
     border-radius: var(--radio-lg) !important;
     box-shadow: var(--sombra-1);
     padding: 0.95rem 1.15rem 1rem 1.15rem !important;
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.5rem;
 }
 .pr-controles-titulo {
     display: flex;
@@ -2606,13 +2593,14 @@ ESTILO_CSS_PRONOSTICO = """
     gap: 0.5rem;
     flex-wrap: wrap;
 }
-.pr-controles-titulo .seccion-titulo {
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] .pr-controles-titulo p.seccion-titulo,
+.pr-controles-titulo p.seccion-titulo {
     margin: 0;
 }
 .pr-contador-modelos {
     display: inline-flex;
     align-items: center;
-    padding: 0.12rem 0.52rem;
+    padding: 0.12rem 0.54rem;
     border-radius: 9999px;
     background: var(--c-acento-suave);
     color: var(--c-acento-hover);
@@ -2641,7 +2629,7 @@ ESTILO_CSS_PRONOSTICO = """
     white-space: nowrap;
 }
 
-/* 4 grupos de pills con altura pareja y sin huecos desiguales */
+/* 4 grupos de pills con altura pareja y pozos sutiles sin borde doble */
 .st-key-pr_fila_grupos > [data-testid="stHorizontalBlock"],
 .st-key-pr_fila_grupos [data-testid="stHorizontalBlock"] {
     align-items: stretch !important;
@@ -2665,10 +2653,10 @@ ESTILO_CSS_PRONOSTICO = """
 .st-key-pr_grupo_3 {
     flex: 1 1 auto;
     height: 100%;
-    padding: 0.52rem 0.65rem 0.48rem 0.65rem;
-    border: 1px solid var(--c-borde);
+    padding: 0.55rem 0.68rem 0.5rem 0.68rem;
+    border: 1px solid rgba(12, 45, 72, 0.08);
     border-radius: var(--radio-sm);
-    background: var(--c-fondo);
+    background: rgba(230, 237, 243, 0.72);
 }
 .st-key-pr_fila_grupos [data-testid="stWidgetLabel"] {
     margin-bottom: 0.3rem;
@@ -2707,34 +2695,28 @@ ESTILO_CSS_PRONOSTICO = """
     color: var(--c-texto-2);
 }
 .st-key-pr_fila_controles [data-testid="stSlider"] {
-    padding: 0 !important;
+    padding: 0 8px !important;
     border: none !important;
     border-radius: 0 !important;
     background: transparent !important;
 }
 .st-key-pr_fila_controles [data-testid="stSlider"] [data-baseweb="slider"] {
-    margin-top: 0.45rem;
+    margin-top: 0.65rem;
 }
 .st-key-pr_fila_controles [data-baseweb="select"] > div,
 .st-key-pr_fila_controles [data-baseweb="input"] {
     background-color: #ffffff;
 }
 
-/* Cabecera de resultados con título corto y chips de modelos con wrap */
+/* Cabecera de resultados con título uniforme y chips de modelos con wrap */
 .pr-resultados-cabecera {
-    margin: 0.35rem 0 0.45rem 0;
-}
-.pr-resultados-cabecera h3 {
-    margin: 0 0 0.4rem 0;
-    font-size: 1.15rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    color: var(--c-texto);
+    margin: 0.35rem 0 0.35rem 0;
 }
 .pr-chips-modelos {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+    margin-top: 0.3rem;
 }
 .pr-chip-modelo {
     display: inline-flex;
@@ -2813,20 +2795,7 @@ ESTILO_CSS_PRONOSTICO = """
     color: var(--c-alerta);
 }
 
-/* Cabecera de tabla comparativa diaria */
-.pr-tabla-cabecera {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0.55rem 0 0.3rem 0;
-}
-.pr-tabla-titulo {
-    font-size: 0.92rem;
-    font-weight: 600;
-    color: var(--c-texto);
-}
+/* Leyenda de largo plazo para la tabla comparativa diaria */
 .pr-leyenda-largo {
     display: inline-flex;
     align-items: center;
@@ -2873,30 +2842,18 @@ ESTILO_CSS_PRONOSTICO = """
 [role="tabpanel"]:has(.pr-zona-ancla) .aviso {
     margin: 0.15rem 0 0.6rem 0;
 }
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stHorizontalBlock"]:has(.tarjeta) {
-    align-items: stretch !important;
-}
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) {
-    display: flex;
-    flex-direction: column;
-}
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) > div,
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stVerticalBlock"],
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stElementContainer"],
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stLayoutWrapper"],
-[role="tabpanel"]:has(.pr-zona-ancla) [data-testid="stColumn"]:has(.tarjeta) [data-testid="stMarkdownContainer"],
-[role="tabpanel"]:has(.pr-zona-ancla) .tarjeta {
-    flex: 1 1 auto;
-    height: 100%;
-}
 
-/* Sub-pestañas secundarias para "Todas las estaciones" (control segmentado claro) */
+/* Sub-pestañas secundarias para "Todas las estaciones" (control segmentado claro y no sticky) */
 [role="tabpanel"]:has(.pr-zona-ancla) [role="tablist"] {
+    position: static;
+    top: auto;
+    z-index: auto;
     background: var(--c-superficie-2);
     border: 1px solid var(--c-borde);
     padding: 3px;
     border-radius: var(--radio-md);
     margin: 0.15rem 0 0.25rem 0;
+    box-shadow: none;
 }
 [role="tabpanel"]:has(.pr-zona-ancla) [role="tablist"] [data-testid="stTab"] {
     color: var(--c-texto-2);
@@ -2958,9 +2915,9 @@ def html_cabecera_resultados(fecha_origen: pd.Timestamp, modelos: list[str]) -> 
         )
     return (
         '<div class="pr-resultados-cabecera">'
-        f"<h3>Resultados desde {fecha_origen.strftime('%d/%m/%Y')}</h3>"
-        f'<div class="pr-chips-modelos">{"".join(chips)}</div>'
-        "</div>"
+        + titulo_seccion(f"Resultados desde {fecha_origen.strftime('%d/%m/%Y')}")
+        + f'<div class="pr-chips-modelos">{"".join(chips)}</div>'
+        + "</div>"
     )
 
 
@@ -3198,10 +3155,10 @@ def renderizar_estacion_evento(
 
     # Tabla comparativa diaria
     st.markdown(
-        '<div class="pr-tabla-cabecera">'
-        '<span class="pr-tabla-titulo">Comparativa diaria: nivel real vs. modelos seleccionados (m)</span>'
-        '<span class="pr-leyenda-largo"><span class="pr-leyenda-muestra"></span>Días 8–14 (largo plazo)</span>'
-        "</div>",
+        cabecera_seccion(
+            "Comparativa diaria: nivel real vs. modelos seleccionados (m)",
+            extra_html='<span class="pr-leyenda-largo"><span class="pr-leyenda-muestra"></span>Días 8–14 (largo plazo)</span>',
+        ),
         unsafe_allow_html=True,
     )
     fechas_u = sub_preds.drop_duplicates("Horizonte").sort_values("Horizonte")
@@ -3217,8 +3174,8 @@ def renderizar_estacion_evento(
 
     formatos_diarios = {"Real (m)": lambda v: _formatear_decimal_pronostico(v, 3)}
     config_cols_diaria: dict[str, Any] = {
-        "Día": st.column_config.NumberColumn("Día", width="small", pinned=True, help="Horizonte en días desde t₀"),
-        "Fecha": st.column_config.TextColumn("Fecha", width="small", pinned=True),
+        "Día": st.column_config.NumberColumn("Día", width=54, pinned=True, help="Horizonte en días desde t₀"),
+        "Fecha": st.column_config.TextColumn("Fecha", width=98, pinned=True),
         "Real (m)": st.column_config.NumberColumn("Real (m)", help="Nivel observado en la estación (m)"),
     }
     for m_nom in modelos_en_est:
@@ -3252,15 +3209,14 @@ with pestana_backtest:
     st.markdown('<div class="pr-zona-ancla"></div>', unsafe_allow_html=True)
 
     descripcion_rango_corta = RANGOS_ENTRENAMIENTO[rango_sel]["descripcion"].split(" (")[0]
+    badge_rango = f'<span class="pr-badge-rango">Entrenamiento: <strong>{rango_sel}</strong> · {descripcion_rango_corta}</span>'
     st.markdown(
-        '<div class="pr-encabezado-tab">'
-        "<div>"
-        f"<h3>Pronóstico por día (1 a {HORIZONTE_MAXIMO} días)</h3>"
-        "<p>Elige una fecha de emisión t₀ y compara la trayectoria de cada modelo frente al nivel observado; "
-        "la última fecha corresponde al pronóstico operativo.</p>"
-        "</div>"
-        f'<span class="pr-badge-rango">Entrenamiento: <strong>{rango_sel}</strong> · {descripcion_rango_corta}</span>'
-        "</div>",
+        encabezado_pestana(
+            f"Pronóstico por día (1 a {HORIZONTE_MAXIMO} días)",
+            "Elige una fecha de emisión t₀ y compara la trayectoria de cada modelo frente al nivel observado; "
+            "la última fecha corresponde al pronóstico operativo.",
+            extra_html=badge_rango,
+        ),
         unsafe_allow_html=True,
     )
 
@@ -3482,12 +3438,6 @@ with pestana_backtest:
 
 ESTILO_CSS_RANKING = """
 <style>
-.ranking-intro {
-    margin: -0.25rem 0 0.75rem 0;
-    color: var(--c-texto-2);
-    font-size: 0.92rem;
-    line-height: 1.45;
-}
 .ranking-chips-barra {
     display: flex;
     flex-wrap: wrap;
@@ -3511,14 +3461,11 @@ ESTILO_CSS_RANKING = """
     color: var(--c-texto);
     font-weight: 700;
 }
-.ranking-seccion-sep {
-    margin-top: 0.85rem;
-}
 .ranking-podio-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.85rem;
-    margin: 0.15rem 0 1.15rem 0;
+    margin: 0.15rem 0 0.75rem 0;
     align-items: stretch;
 }
 .ranking-podio-card {
@@ -3585,7 +3532,7 @@ ESTILO_CSS_RANKING = """
     display: flex;
     align-items: center;
     gap: 0.48rem;
-    color: var(--acento-modelo, var(--c-texto));
+    color: var(--c-texto);
     font-size: 1.06rem;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -3657,11 +3604,6 @@ ESTILO_CSS_RANKING = """
     }
     .ranking-podio-grid {
         grid-template-columns: 1fr;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .ranking-podio-card:hover {
-        transform: none;
     }
 }
 </style>
@@ -3792,10 +3734,11 @@ def construir_grafica_barras_mae(ranking: pd.DataFrame, titulo: str, altura: int
         showlegend=False,
         hovermode="closest",
         bargap=0.28,
-        margin=dict(l=6, r=14, t=54, b=36),
+        title=dict(text=titulo, x=0.04, xanchor="left", y=0.96, yanchor="top"),
+        margin=dict(l=14, r=20, t=58, b=40),
         xaxis=dict(
             title=dict(text="MAE (cm)", font=dict(size=12, color=COLOR_EJE)),
-            range=[0, max_val * 1.42],
+            range=[0, max_val * 1.26],
             showgrid=True,
             gridcolor=COLOR_REJILLA,
             zeroline=True,
@@ -3823,11 +3766,14 @@ def construir_grafica_error_horizonte(
     if "Persistencia" in ranking["Modelo"].values and "Persistencia" not in modelos_grafica:
         modelos_grafica.append("Persistencia")
 
+    max_y_cm = 0.0
     for modelo in modelos_grafica:
         curva = metricas_rango[
             (metricas_rango["Estacion"] == estacion) & (metricas_rango["Modelo"] == modelo)
         ].sort_values("Horizonte")
         y_cm = 100.0 * curva["MAE"]
+        if not y_cm.empty:
+            max_y_cm = max(max_y_cm, float(y_cm.max()))
         es_persistencia = modelo == "Persistencia"
         fig.add_trace(go.Scatter(
             x=curva["Horizonte"],
@@ -3845,15 +3791,26 @@ def construir_grafica_error_horizonte(
         ))
 
     if horizonte_sel is not None:
-        posicion_etiqueta = "top left" if horizonte_sel >= HORIZONTE_MAXIMO - 2 else "top right"
+        hacia_izquierda = horizonte_sel >= HORIZONTE_MAXIMO - 2
         fig.add_vline(
             x=horizonte_sel,
             line=dict(color="#f59e0b", width=1.6, dash="dash"),
-            annotation_text=f"h = {horizonte_sel} " + ("día" if horizonte_sel == 1 else "días"),
-            annotation_position=posicion_etiqueta,
-            annotation_font=dict(size=11, color="#78350f"),
-            annotation_bgcolor="rgba(246, 249, 251, 0.92)",
-            annotation_borderpad=3,
+        )
+        fig.add_annotation(
+            x=horizonte_sel,
+            xref="x",
+            y=0.98,
+            yref="paper",
+            text=f"h = {horizonte_sel} " + ("día" if horizonte_sel == 1 else "días"),
+            showarrow=False,
+            xanchor="right" if hacia_izquierda else "left",
+            yanchor="top",
+            xshift=-6 if hacia_izquierda else 6,
+            font=dict(size=11, color="#78350f"),
+            bgcolor="rgba(246, 249, 251, 0.94)",
+            bordercolor="rgba(245, 158, 11, 0.35)",
+            borderwidth=1,
+            borderpad=3,
         )
 
     nombre_est = NOMBRES_ESTACIONES.get(estacion, estacion)
@@ -3863,7 +3820,11 @@ def construir_grafica_error_horizonte(
         "MAE (cm)",
         altura=400,
     )
-    fig.update_layout(margin=dict(l=12, r=16, t=78, b=40))
+    rango_y = dict(range=[0, max_y_cm * 1.16]) if max_y_cm > 0 else {}
+    fig.update_layout(
+        margin=dict(l=20, r=22, t=88, b=44),
+        yaxis=dict(automargin=True, **rango_y),
+    )
     fig.update_xaxes(
         title=dict(text="Días de anticipación", font=dict(size=12, color=COLOR_EJE)),
         dtick=1,
@@ -3902,8 +3863,15 @@ def construir_grafica_dumbbell_rangos(
             showlegend=False,
         ))
 
-    etiqueta_a = rango_actual.capitalize() + " (" + RANGOS_ENTRENAMIENTO[rango_actual]["descripcion"].split(" (")[0] + ")"
-    etiqueta_b = otro_rango.capitalize() + " (" + RANGOS_ENTRENAMIENTO[otro_rango]["descripcion"].split(" (")[0] + ")"
+    def _etiqueta_rango_corta(clave_rango: str) -> str:
+        periodo = RANGOS_ENTRENAMIENTO[clave_rango]["descripcion"].split(" (")[0]
+        partes = periodo.split("-")
+        if len(partes) == 2 and len(partes[1]) == 4:
+            periodo = f"{partes[0]}–{partes[1][2:]}"
+        return f"{clave_rango.capitalize()} ({periodo})"
+
+    etiqueta_a = _etiqueta_rango_corta(rango_actual)
+    etiqueta_b = _etiqueta_rango_corta(otro_rango)
 
     hover_a = [
         f"<b>{mod}</b><br>{rango_actual.capitalize()}: {numero(a, 1)} cm<br>"
@@ -3941,17 +3909,23 @@ def construir_grafica_dumbbell_rangos(
     max_val = max(mae_a + mae_b) if (mae_a or mae_b) else 10.0
     fig.update_layout(
         hovermode="closest",
-        margin=dict(l=8, r=16, t=92, b=36),
+        title=dict(text=titulo, x=0.03, xanchor="left", y=0.96, yanchor="top"),
+        margin=dict(l=14, r=20, t=88, b=40),
         legend=dict(
             orientation="h",
-            x=0.01,
-            y=1.01,
-            yanchor="bottom",
-            font=dict(size=11, color=COLOR_EJE),
+            x=0.025,
+            xref="container",
+            xanchor="left",
+            y=0.905,
+            yref="container",
+            yanchor="top",
+            entrywidth=128,
+            entrywidthmode="pixels",
+            font=dict(size=10.5, color=COLOR_EJE),
         ),
         xaxis=dict(
             title=dict(text="MAE (cm)", font=dict(size=12, color=COLOR_EJE)),
-            range=[0, max_val * 1.1],
+            range=[0, max_val * 1.12],
             showgrid=True,
             gridcolor=COLOR_REJILLA,
             zeroline=True,
@@ -3982,17 +3956,21 @@ def estilo_celda_diferencia(valor: float) -> str:
         return "color: #0e7490; font-weight: 600;"
     if valor > 0.05:
         return "color: #b45309; font-weight: 600;"
-    return "color: #5f7689;"
+    return "color: #4d6478;"
 
 
 with pestana_ranking:
     st.markdown(ESTILO_CSS_RANKING, unsafe_allow_html=True)
-    st.markdown("### Ranking de modelos")
+    descripcion_rango_rank = RANGOS_ENTRENAMIENTO[rango_sel]["descripcion"].split(" (")[0]
+    badge_rango_rank = (
+        f'<span class="pr-badge-rango">Entrenamiento: <strong>{rango_sel}</strong> · {descripcion_rango_rank}</span>'
+    )
     st.markdown(
-        '<p class="ranking-intro">'
-        "Error de cada modelo sobre toda la prueba (2020 a feb 2025), calculado solo con días observados. "
-        f"Rango de entrenamiento: <b>{rango_sel}</b> ({RANGOS_ENTRENAMIENTO[rango_sel]['descripcion']})."
-        "</p>",
+        encabezado_pestana(
+            "Ranking de modelos",
+            "Error de cada modelo sobre toda la prueba (2020 a feb 2025), calculado solo con días observados.",
+            extra_html=badge_rango_rank,
+        ),
         unsafe_allow_html=True,
     )
     archivo_metricas = CARPETA_BASE_SALIDA / rango_sel / "metrics.json"
@@ -4035,8 +4013,7 @@ with pestana_ranking:
         with col_chips:
             st.markdown('<div class="ranking-chips-barra">' + "".join(chips_ranking) + "</div>", unsafe_allow_html=True)
 
-        st.markdown('<div class="ranking-seccion-sep"></div>', unsafe_allow_html=True)
-        st.markdown(titulo_seccion("Podio de precisión", resalto=True), unsafe_allow_html=True)
+        st.markdown(cabecera_seccion("Podio de precisión", resalto=True), unsafe_allow_html=True)
         st.markdown(construir_html_podio_ranking(ranking, persistencia_mae_cm), unsafe_allow_html=True)
 
         etiqueta_horizonte = (
@@ -4044,11 +4021,11 @@ with pestana_ranking:
             if horizonte_calculo is None
             else str(horizonte_calculo) + (" día" if horizonte_calculo == 1 else " días")
         )
-        st.markdown(titulo_seccion("Clasificación completa y MAE por modelo"), unsafe_allow_html=True)
+        st.markdown(cabecera_seccion("Clasificación completa y MAE por modelo"), unsafe_allow_html=True)
         altura_tabla = 35 * len(ranking) + 38
         altura_barras = altura_tabla
 
-        col_tabla_rank, col_barras_rank = st.columns([1.68, 1.0], gap="medium")
+        col_tabla_rank, col_barras_rank = st.columns([1.78, 1.0], gap="medium")
         with col_tabla_rank:
             tabla_ranking = pd.DataFrame({
                 "Posición": ranking["Posicion"],
@@ -4065,15 +4042,15 @@ with pestana_ranking:
                 height=altura_tabla,
                 hide_index=True,
                 column_config={
-                    "Posición": st.column_config.NumberColumn("#", format="%d", width=34),
-                    "Modelo": st.column_config.TextColumn("Modelo", width=140),
-                    "MAE (cm)": st.column_config.NumberColumn("MAE (cm)", format="%.1f", width=60),
-                    "RMSE (cm)": st.column_config.NumberColumn("RMSE (cm)", format="%.1f", width=64),
-                    "NSE": st.column_config.NumberColumn("NSE", format="%.3f", width=50),
+                    "Posición": st.column_config.NumberColumn("#", format="%d", width=32),
+                    "Modelo": st.column_config.TextColumn("Modelo", width=148),
+                    "MAE (cm)": st.column_config.NumberColumn("MAE (cm)", format="%.1f", width=72),
+                    "RMSE (cm)": st.column_config.NumberColumn("RMSE (cm)", format="%.1f", width=78),
+                    "NSE": st.column_config.NumberColumn("NSE", format="%.3f", width=54),
                     "Mejora vs persistencia (%)": st.column_config.ProgressColumn(
-                        "Mejora (%)", min_value=0, max_value=100, format="%.0f", width=82,
+                        "Mejora (%)", min_value=0, max_value=100, format="%.0f", width=84,
                     ),
-                    "Brecha vs el mejor (cm)": st.column_config.NumberColumn("Brecha", format="%+.1f", width=56),
+                    "Brecha vs el mejor (cm)": st.column_config.NumberColumn("Brecha", format="%+.1f", width=62),
                 },
             )
         with col_barras_rank:
@@ -4081,12 +4058,11 @@ with pestana_ranking:
             fig_barras = construir_grafica_barras_mae(ranking, titulo_barras, altura=altura_barras)
             st.plotly_chart(fig_barras, width="stretch", config=CONFIG_PLOTLY)
 
-        st.markdown('<div class="ranking-seccion-sep"></div>', unsafe_allow_html=True)
+        st.markdown(cabecera_seccion("Evolución del error por horizonte"), unsafe_allow_html=True)
         fig_ranking = construir_grafica_error_horizonte(metricas_rango, ranking, estacion_rank, horizonte_calculo)
         st.plotly_chart(fig_ranking, width="stretch", config=CONFIG_PLOTLY)
 
-        st.markdown('<div class="ranking-seccion-sep"></div>', unsafe_allow_html=True)
-        st.markdown(titulo_seccion("Comparación de los dos rangos de entrenamiento"), unsafe_allow_html=True)
+        st.markdown(cabecera_seccion("Comparación de los dos rangos de entrenamiento"), unsafe_allow_html=True)
         otro_rango = [r for r in RANGOS_ENTRENAMIENTO if r != rango_sel][0]
         archivo_otro = CARPETA_BASE_SALIDA / otro_rango / "metrics.json"
         metricas_otro = obtener_metricas(otro_rango, archivo_otro.stat().st_mtime if archivo_otro.exists() else 0.0)
@@ -4098,7 +4074,7 @@ with pestana_ranking:
             altura_tabla_comp = 35 * len(comparacion) + 38
             altura_dumbbell = altura_tabla_comp
 
-            col_dumb, col_comp_tab = st.columns([1.02, 1.0], gap="medium")
+            col_dumb, col_comp_tab = st.columns([1.0, 1.04], gap="medium")
             with col_dumb:
                 titulo_dumb = f"MAE por rango: {rango_sel} vs {otro_rango} ({etiqueta_horizonte})"
                 fig_dumb = construir_grafica_dumbbell_rangos(
@@ -4129,10 +4105,10 @@ with pestana_ranking:
                     height=altura_tabla_comp,
                     hide_index=True,
                     column_config={
-                        "Modelo": st.column_config.Column("Modelo", width=136),
-                        col_mae_a: st.column_config.Column(col_mae_a, width=90),
-                        col_mae_b: st.column_config.Column(col_mae_b, width=88),
-                        "Dif. (cm)": st.column_config.Column("Dif. (cm)", width=64),
+                        "Modelo": st.column_config.Column("Modelo", width=148),
+                        col_mae_a: st.column_config.Column(col_mae_a, width=94),
+                        col_mae_b: st.column_config.Column(col_mae_b, width=94),
+                        "Dif. (cm)": st.column_config.Column("Dif. (cm)", width=68),
                     },
                 )
 
