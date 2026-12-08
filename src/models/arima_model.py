@@ -110,18 +110,19 @@ def ejecutar_sarimax(niveles: pd.DataFrame, observados: pd.DataFrame, estacion: 
     # Las exógenas ya están recortadas al primer día disponible tras el
     # rezago; el objetivo debe compartir exactamente ese índice temporal.
     anomalia_objetivo = anomalias[estacion].reindex(exogenas.index)
-    exogenas = exogenas.reindex(anomalia_objetivo.index)
-    validos = anomalia_objetivo.notna() & exogenas.notna().all(axis=1)
-    anomalia_objetivo = anomalia_objetivo.loc[validos]
-    exogenas = exogenas.loc[validos]
+    # [JUSTIFICACIÓN]: el índice sigue diario y continuo para poder pronosticar más allá del último dato: los días
+    # sin observación quedan NaN (el filtro de Kalman los salta) y una exógena faltante vale 0 (anomalía nula).
+    exogenas = exogenas.fillna(0.0)
+    exogenas_extendidas = exogenas_extendidas.fillna(0.0)
     en_train = anomalia_objetivo.index <= pd.Timestamp(FECHA_FIN_TRAIN)
+    observado_train = en_train & anomalia_objetivo.notna().to_numpy()
 
-    valor_p_adf = adfuller(anomalia_objetivo[en_train].to_numpy(), maxlag=30, result_object=True).pvalue
+    valor_p_adf = adfuller(anomalia_objetivo[observado_train].to_numpy(), maxlag=30, result_object=True).pvalue
     d_estimado = 0 if valor_p_adf < 0.05 else 1
     print(f"{estacion.ljust(15)} ADF p-valor = {valor_p_adf:.2e} -> d = {d_estimado}")
 
     # === Definición del modelo ===
-    mejor_orden = seleccionar_orden_arima(anomalia_objetivo[en_train], exogenas[en_train], d_estimado=d_estimado)
+    mejor_orden = seleccionar_orden_arima(anomalia_objetivo[observado_train], exogenas[observado_train], d_estimado=d_estimado)
     print(f"{estacion.ljust(15)} orden SARIMAX elegido: {mejor_orden}")
     modelo = SARIMAX(anomalia_objetivo[en_train], exog=exogenas[en_train], order=mejor_orden, trend="n")
 
