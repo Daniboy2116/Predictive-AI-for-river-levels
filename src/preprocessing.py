@@ -8,7 +8,7 @@ from sklearn.preprocessing import StandardScaler
 from src.configuracion import (
     ARMONICOS_CALENDARIO, ARMONICOS_CLIMATOLOGIA, CAMBIOS_DE_REFERENCIA, CARPETA_ESCALADORES, ESTACIONES,
     FECHA_FIN_TRAIN, FECHA_FIN_VAL, INICIO_DATOS, MAXIMO_HUECO_INTERPOLADO, REZAGOS, RUTA_DATOS, RUTA_LLUVIA_PRELIM,
-    RUTA_ERA5, RUTA_LLUVIA, SUBCUENCAS_LLUVIA, VECINAS_CONTROL, VENTANA_ERA5_CAMBIO_SWVL3,
+    RUTA_ERA5, RUTA_LLUVIA, RUTAS_GEFS, SUBCUENCAS_LLUVIA, VECINAS_CONTROL, VENTANA_ERA5_CAMBIO_SWVL3,
     VENTANA_ERA5_EVAPORACION, VENTANAS_ERA5_ESCORRENTIA, VENTANAS_LLUVIA, VENTANAS_MEDIA_MOVIL,
     VENTANAS_TENDENCIA,
 )
@@ -47,6 +47,13 @@ def leer_lluvia(fechas: pd.DatetimeIndex) -> pd.DataFrame:
     preliminar = pd.read_csv(RUTA_LLUVIA_PRELIM, index_col="Fecha", parse_dates=True)
     lluvia = pd.concat([definitiva, preliminar.loc[preliminar.index > definitiva.index.max()]])
     return lluvia[SUBCUENCAS_LLUVIA].reindex(fechas)
+
+
+def leer_gefs(fechas: pd.DatetimeIndex) -> pd.DataFrame:
+    """Lluvia pronosticada por GEFS emitida cada día (reforecast + operativo), alineada a las fechas pedidas."""
+    gefs = pd.concat([pd.read_csv(ruta, index_col="Fecha_emision", parse_dates=True) for ruta in RUTAS_GEFS])
+    gefs = gefs[~gefs.index.duplicated(keep="first")]
+    return gefs.reindex(fechas)
 
 
 def leer_era5(ruta: Path | str | None = None) -> pd.DataFrame:
@@ -272,6 +279,16 @@ def construir_tabla(niveles: pd.DataFrame, observados: pd.DataFrame, climatologi
     for columna in era5_alineado.columns:
         tabla[columna] = era5_alineado[columna]
 
+    # Lluvia PRONOSTICADA por GEFS el día t para t+1..t+h (columna dNN = día t+NN-1): primera semana y resto
+    gefs = leer_gefs(fechas)
+    semana = min(horizonte, 7)
+    for subcuenca in SUBCUENCAS_LLUVIA:
+        columnas_semana = [subcuenca + "_d" + str(dia).zfill(2) for dia in range(2, semana + 2)]
+        tabla["lluvia_gefs_" + subcuenca + "_semana1"] = gefs[columnas_semana].sum(axis=1, min_count=semana)
+        if horizonte > semana:
+            columnas_resto = [subcuenca + "_d" + str(dia).zfill(2) for dia in range(semana + 2, horizonte + 2)]
+            tabla["lluvia_gefs_" + subcuenca + "_resto"] = gefs[columnas_resto].sum(axis=1, min_count=horizonte - semana)
+
     serie_objetivo = niveles[estacion_objetivo]
     observado_objetivo = observados[estacion_objetivo]
     tabla["fecha_objetivo"] = fechas_objetivo.to_numpy()
@@ -295,10 +312,13 @@ def nombres_variables(tabla: pd.DataFrame) -> list:
 
 def grupos_de_variables(variables: list, estacion_objetivo: str) -> dict:
     """Agrupa las variables explicativas por fuente para el análisis de contribución."""
-    grupos = {"ciclicas": [], "propias": [], "otras_estaciones": [], "lluvia": [], "suelo": []}
+    grupos = {"ciclicas": [], "propias": [], "otras_estaciones": [], "lluvia": [], "lluvia_pronosticada": [],
+              "suelo": []}
     for variable in variables:
         if variable.startswith("calendario_") or variable.startswith("climatologia_"):
             grupos["ciclicas"].append(variable)
+        elif variable.startswith("lluvia_gefs_"):
+            grupos["lluvia_pronosticada"].append(variable)
         elif variable.startswith("lluvia_"):
             grupos["lluvia"].append(variable)
         elif variable.startswith("era5_"):

@@ -12,6 +12,10 @@ RUTA_DATOS = CARPETA_PROYECTO / "data" / "niveles_reales_1981_2026.csv"
 RUTA_LLUVIA = CARPETA_PROYECTO / "data" / "lluvia_subcuencas.csv"  # lo genera descargar_lluvia_gee.py
 RUTA_LLUVIA_PRELIM = CARPETA_PROYECTO / "data" / "lluvia_subcuencas_prelim.csv"  # días aún sin definitivo: descargar_chirps_prelim.py
 RUTA_ERA5 = CARPETA_PROYECTO / "data" / "era5_land_subcuencas.csv"  # lo genera descargar_era5_land_gee.py
+# Lluvia pronosticada por GEFS (miembro de control) d01..d16 por subcuenca: reforecast 2000-2019 y operativo 2020+.
+# Solo existe desde 2000, así que las variables tabulares se entrenan desde ese año.
+RUTAS_GEFS = [CARPETA_PROYECTO / "data" / "gefs_lluvia_pronosticada.csv",  # descargar_gefs_reforecast.py
+              CARPETA_PROYECTO / "data" / "gefs_operativo.csv"]  # descargar_gefs_operativo.py
 RUTA_DATOS_SIMULADOS = CARPETA_PROYECTO / "data" / "datos_rios.xlsx"  # solo para probar el control de calidad
 HOJA_DATOS_SIMULADOS = "Niveles"
 COLUMNAS_EXCEL = {

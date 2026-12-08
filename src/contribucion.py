@@ -16,6 +16,7 @@ NOMBRES_CONFIGURACION = {
     "ciclicas": "Sin cíclicas",
     "propias": "Sin variables propias",
     "lluvia": "Sin lluvia",
+    "lluvia_pronosticada": "Sin lluvia pronosticada",
     "suelo": "Sin suelo",
 }
 

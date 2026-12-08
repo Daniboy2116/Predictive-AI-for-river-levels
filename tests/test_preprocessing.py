@@ -98,7 +98,7 @@ def test_muestras_no_tocan_el_hueco_de_ayacucho():
     # (el objetivo es Ciudad Bolívar, que sí tiene datos: solo los orígenes con entradas faltantes se descartan)
     assert not ((origenes >= "2007-01-01") & (origenes < "2008-12-31")).any()
     assert (origenes == "2006-12-31").any() and (origenes == "2008-12-31").any()
-    assert origenes.min() == pd.Timestamp("1981-03-31")  # los 90 días de escorrentía ERA5-Land dejan fuera el inicio
+    assert origenes.min() == pd.Timestamp("2000-01-01")  # la lluvia pronosticada GEFS empieza en 2000
     assert datos["tabla_futuro"].index.min() > pd.Timestamp("2025-01-01")
 
 
@@ -158,18 +158,19 @@ def test_escalador_ajustado_solo_con_train():
     assert np.allclose(datos["escalador"].mean_, datos["tabla_train"][datos["variables"]].mean())
 
 
-def test_144_variables_en_cinco_grupos():
-    """7 cíclicas + 18 propias + 54 de otras estaciones + 25 de lluvia + 40 de suelo = 144."""
+def test_154_variables_en_seis_grupos():
+    """7 cíclicas + 18 propias + 54 de otras estaciones + 25 de lluvia + 40 de suelo + 10 de lluvia GEFS = 154."""
     datos = preparar_datos(NIVELES, OBSERVADOS, "Ciudad_Bolivar", HORIZONTE_PRINCIPAL)
     variables = datos["variables"]
-    assert len(variables) == 144
+    assert len(variables) == 154
     grupos = grupos_de_variables(variables, "Ciudad_Bolivar")
     assert len(grupos["ciclicas"]) == 7
     assert len(grupos["propias"]) == 18
     assert len(grupos["otras_estaciones"]) == 54
     assert len(grupos["lluvia"]) == 25
     assert len(grupos["suelo"]) == 40
-    indices_lluvia = [i for i, col in enumerate(variables) if col.startswith("lluvia_")]
+    assert len(grupos["lluvia_pronosticada"]) == 10
+    indices_lluvia = [i for i, col in enumerate(variables) if col.startswith("lluvia_") and not col.startswith("lluvia_gefs_")]
     indices_era5 = [i for i, col in enumerate(variables) if col.startswith("era5_")]
     assert min(indices_era5) == max(indices_lluvia) + 1
 
