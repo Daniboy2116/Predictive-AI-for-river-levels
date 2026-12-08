@@ -48,8 +48,8 @@ Piensen en un pescador veterano del Orinoco. No tiene una fórmula escrita para 
 lo aprendió mirándolo durante décadas. La IA aprende igual, pero con datos.
 
 [Señalar el diagrama] Fíjense: el chat, en naranja, es apenas uno de los puntos de este mapa. También hay IA en
-el clima, la medicina, la ecología, la predicción, las matemáticas, la programación, la educación y la
-creatividad. Y en verde, la ecología, que es lo que nos toca.
+el clima, la medicina, la predicción, las matemáticas, la programación, la educación y la creatividad. Y en
+verde, la ecología, que es lo que nos toca.
 
 ## 3. Historia (1:30)
 
@@ -96,16 +96,19 @@ Tres: generar. Crea texto, imágenes o audio. Aquí están los chats.
 
 Y cuatro: decidir y actuar. Aprende qué acción conviene y la ejecuta, como un auto autónomo.
 
-[Señalar la familia 03] El chat es solo una de las cuatro.
+[Señalar la tarjeta naranja] El chat es solo una de las cuatro. [Señalar «Nuestro proyecto»] Y el proyecto del
+Orinoco está en la segunda.
 
 ## 6. Tipos de IA según su capacidad (1:00)
 
-Otra forma de clasificarlas es por su capacidad, y aquí aparecen las «super IA» de las películas.
+Otra forma de clasificarlas es por su capacidad. Y aquí viene la pregunta del título: ¿existen las «super IA» de
+las películas?
 
 Tenemos la IA estrecha, que hace muy bien una tarea concreta. [Señalar el marcador] Hoy estamos aquí: toda la IA
 que existe es estrecha, incluidos los chats y mi pronóstico del río.
 
-Después vendría la IA general, que igualaría a una persona en casi cualquier tarea intelectual. Todavía no existe y
+[Señalar los bordes punteados] Las otras dos tienen el borde punteado porque todavía no existen. Después
+vendría la IA general, que igualaría a una persona en casi cualquier tarea intelectual. Todavía no existe y
 se discute cuándo llegará.
 
 Y por último la superinteligencia, que superaría a los humanos en todo. Es una hipótesis, y justamente por eso
@@ -163,12 +166,12 @@ Pero ningún año es igual: unos años sube más, otros baja antes. Por eso no b
 
 ¿Cómo aprendió la IA? Estudiando el pasado.
 
-Le di tres tipos de pistas. Primero, 44 años de mediciones diarias del nivel del río en las cuatro estaciones.
-Segundo, la lluvia diaria vista por satélite en cinco afluentes. Y tercero, la humedad del suelo y la
-escorrentía, es decir, qué tan empapada está la cuenca. Son pistas ecológicas: llueve en la montaña, el suelo se
-empapa, el agua escurre y el río crece.
+[Señalar la cadena, de izquierda a derecha] Le di las mismas pistas que sigue el agua. Primero, la lluvia diaria
+vista por satélite en cinco afluentes. Después, el suelo: qué tan empapada está la cuenca. Luego, el río: 44 años
+de mediciones diarias en las cuatro estaciones. La IA combina todo eso y da el nivel esperado en Ciudad Bolívar y
+Palúa. Llueve en la montaña, el suelo se empapa, el agua escurre y el río crece.
 
-[Señalar la barra] Lo importante es cómo la evaluamos. La IA estudió de 1981 a 2016, se ajustó con 2017 a 2019,
+[Señalar la barra de años] Lo importante es cómo la evaluamos. La IA estudió de 1981 a 2016, se ajustó con 2017 a 2019,
 y la examinamos con 2020 a 2025: años que nunca vio. Así no puede «copiar» del futuro.
 
 Y un detalle de honestidad: en Puerto Ayacucho faltan datos de 2007 y 2008. No los inventamos; esos días
@@ -208,11 +211,13 @@ duplicarse. Enfriar esos servidores también consume agua dulce, algo que nos to
 Y cuatro: facilita engaños. En 2024 una empresa perdió 25 millones de dólares por una videollamada falsa, un
 deepfake.
 
-La regla de oro: verificar lo que dice y saber de dónde salen sus datos. Es lo que intentamos con el Orinoco.
+[Señalar la franja oscura] La regla de oro: verificar lo que dice y saber de dónde salen sus datos. Es lo que
+intentamos con el Orinoco.
 
 ## 14. Conclusión (0:45)
 
-Para concluir: la IA ya reconoce, predice, crea y decide. Usarla bien depende de nosotros.
+Para concluir: [señalar las fichas] la IA ya reconoce, predice, crea y decide. Pero usarla bien depende de
+nosotros.
 
 En este caso, anticipó el nivel del Orinoco con dos semanas de ventaja. Y el mismo camino sirve en salud, clima
 y conservación, siempre con datos honestos y supervisión humana. El conocimiento de la ecología decide qué datos
