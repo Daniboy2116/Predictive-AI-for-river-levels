@@ -80,8 +80,8 @@ La segunda es la red neuronal: miles de esas neuronas organizadas en capas. Entr
 con miles de ejemplos. Lo que queda guardado al final, esos pesos ya ajustados, es lo que llamamos un modelo.
 
 La tercera pieza nos resulta muy familiar en ecología: el grafo. Son puntos unidos por líneas, como una red
-trófica, una red de polinización o un mapa de ríos. Hay IA que aprende directamente sobre esas conexiones. Por
-ejemplo, GraphCast, de Google, trata la atmósfera como un grafo para pronosticar el clima.
+trófica, una red de polinización o los afluentes de un río. Hay IA que aprende directamente sobre esas
+conexiones.
 
 ## 5. Tipos de IA según lo que hacen (1:00)
 
@@ -208,8 +208,7 @@ duplicarse. Enfriar esos servidores también consume agua dulce, algo que nos to
 Y cuatro: facilita engaños. En 2024 una empresa perdió 25 millones de dólares por una videollamada falsa, un
 deepfake.
 
-La regla de oro: verificar lo que dice y saber de dónde salen sus datos. Por eso en este proyecto no inventamos
-los datos que faltaban y la examinamos con años que nunca vio.
+La regla de oro: verificar lo que dice y saber de dónde salen sus datos. Es lo que intentamos con el Orinoco.
 
 ## 14. Conclusión (0:45)
 
@@ -229,8 +228,8 @@ nadar.»
 [Pausa]
 
 Es decir: da igual si la IA «piensa» como nosotros. Un submarino no nada, pero cruza el océano. La IA no piensa
-como una persona, pero ya predice el clima, descubre antibióticos y anticipa el Orinoco con dos semanas de
-ventaja. La pregunta importante no es si piensa, sino cómo la usamos bien.
+como una persona, pero ya predice el clima, descubre antibióticos y anticipa las crecidas del Orinoco.
+La pregunta importante no es si piensa, sino cómo la usamos bien.
 
 ## 16. Gracias (0:15)
 
