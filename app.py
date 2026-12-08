@@ -3968,7 +3968,7 @@ with pestana_ranking:
     st.markdown(
         encabezado_pestana(
             "Ranking de modelos",
-            "Error de cada modelo sobre toda la prueba (2020 a feb 2025), calculado solo con días observados.",
+            "Error de cada modelo sobre toda la prueba (2020-2026), calculado solo con días observados.",
             extra_html=badge_rango_rank,
         ),
         unsafe_allow_html=True,
