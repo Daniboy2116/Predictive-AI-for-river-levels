@@ -391,6 +391,11 @@ def preparar_ventanas(niveles: pd.DataFrame, observados: pd.DataFrame, estacion_
     completa = ~np.isnan(ventanas).any(axis=(1, 2)) & ~np.isnan(cambios).any(axis=1)
     en_train = np.asarray(fecha_mas_lejana <= fin_train) & completa
     en_val = np.asarray((fecha_mas_cercana > fin_train) & (fecha_mas_lejana <= fin_val)) & completa
+    # [JUSTIFICACIÓN]: para predecir (prueba y futuro) los huecos dentro de la ventana se rellenan con el último
+    # valor observado (solo información pasada); si no, la red devuelve NaN en los días con huecos cercanos.
+    canales_rellenos = escalador_canales.transform(canales.ffill()).astype(np.float32)
+    ventanas = np.lib.stride_tricks.sliding_window_view(canales_rellenos, longitud_ventana, axis=0)
+    ventanas = np.ascontiguousarray(ventanas.transpose(0, 2, 1))
 
     escalador_objetivo = StandardScaler()
     escalador_objetivo.fit(cambios[en_train])
